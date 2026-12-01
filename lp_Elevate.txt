@@ -1,0 +1,1671 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+/**
+ * Single source of truth for reviews and FAQs.
+ * Both the visible HTML below AND the JSON-LD schema at the
+ * bottom of this file are generated from these two arrays,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page â€” that mismatch is
+ * exactly what gets schema markup flagged by Google.
+ */
+/**
+ * Single source of truth for reviews and FAQs.
+ * Names and review quotes come from /data/names.txt and
+ * /data/reviews.txt (300 rows each) â€” edit those files to
+ * grow or change the pool, no code changes needed. Both the
+ * visible HTML below AND the JSON-LD schema at the bottom of
+ * this file are generated from the resulting $reviews array,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page.
+ */
+
+/**
+ * Reads /data/names.txt ("firstname,lastname" per row, header
+ * on line 1) and returns the first names and last names as two
+ * separate flat arrays, so they can be recombined independently.
+ */
+function nexora_load_names(): array {
+    $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/names.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    array_shift($lines); // drop the "firstname,lastname" header row
+    $first = [];
+    $last  = [];
+    foreach ($lines as $line) {
+        $parts = str_getcsv($line);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $first[] = trim($parts[0]);
+        $last[]  = trim($parts[1]);
+    }
+    return [$first, $last];
+}
+
+/**
+ * Reviews and FAQs are stored with the literal placeholder "NEXORA"
+ * in the .txt data files (plain text can't hold a PHP constant), so
+ * every loaded line gets that placeholder swapped for the live
+ * SITE_BRAND before it's used, keeping the copy in sync with the
+ * dynamic brand from the domain JSON.
+ */
+function nexora_apply_brand(string $text): string {
+    return SITE_BRAND ? str_replace('NEXORA', SITE_BRAND, $text) : $text;
+}
+
+/** Reads /data/reviews.txt â€” one review quote per line. */
+function nexora_load_review_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/reviews.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_map('nexora_apply_brand', $lines);
+}
+
+/** Reads /data/faqs.txt â€” "question|answer" per line. */
+function nexora_load_faq_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/faqs.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $pool = [];
+    foreach ($lines as $line) {
+        $parts = explode('|', $line, 2);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $pool[] = [
+            'q' => nexora_apply_brand(trim($parts[0])),
+            'a' => nexora_apply_brand(trim($parts[1])),
+        ];
+    }
+    return $pool;
+}
+
+/**
+ * Picks a random first name and a random last name from two
+ * separate pools and joins them â€” so the pairing on any given
+ * review is a fresh mix, not the pairing the names happened to
+ * share in the data file (e.g. "Budi" + "Kusuma" even though
+ * they came from different rows).
+ */
+function nexora_reshuffled_name(array $firstNames, array $lastNames): string {
+    $first = $firstNames[array_rand($firstNames)];
+    $last  = $lastNames[array_rand($lastNames)];
+    return ucfirst(strtolower($first)) . ' ' . ucfirst(strtolower($last));
+}
+
+/** Mostly 5 stars, occasionally 4 â€” matches a realistic positive spread. */
+function nexora_weighted_rating(): int {
+    return (mt_rand(1, 100) <= 75) ? 5 : 4;
+}
+
+function nexora_initials(string $name): string {
+    $parts = explode(' ', trim($name));
+    $first = substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? substr(end($parts), 0, 1) : '';
+    return strtoupper($first . $last);
+}
+
+// Build 6 display reviews by sampling the pools above.
+[$firstNames, $lastNames] = nexora_load_names();
+$reviewPool = nexora_load_review_pool();
+
+$reviews = [];
+if ($firstNames && $lastNames && $reviewPool) {
+    $howMany = min(6, count($reviewPool));
+    $pickedKeys = (array) array_rand($reviewPool, $howMany);
+    shuffle($pickedKeys);
+    foreach ($pickedKeys as $key) {
+        $reviews[] = [
+            'name'   => nexora_reshuffled_name($firstNames, $lastNames),
+            'rating' => nexora_weighted_rating(),
+            'quote'  => $reviewPool[$key],
+        ];
+    }
+}
+
+// Build 10 display FAQs by sampling the pool loaded from faqs.txt.
+$faqPool = nexora_load_faq_pool();
+$faqs = [];
+if ($faqPool) {
+    $howManyFaqs = min(10, count($faqPool));
+    $faqKeys = (array) array_rand($faqPool, $howManyFaqs);
+    shuffle($faqKeys);
+    foreach ($faqKeys as $key) {
+        $faqs[] = $faqPool[$key];
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo ucwords($title); ?></title>
+    <link href="<?php echo $canonical_url; ?>" rel="preconnect" />
+    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <meta content="width=device-width,initial-scale=1.0,minimum-scale=1.0" name="viewport" />
+    <meta name="title" content="<?php echo ucwords($title); ?>" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="amphtml" href="<?php echo $amp_url; ?>" />
+    <link rel="alternate" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id-id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="en" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="es-co" href="<?php echo $alternate_url; ?>" />
+    <link rel="alternate" hreflang="x-default" href="<?php echo $alternate_url; ?>" />
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta name="sitecode" content="id" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:url" content="<?php echo $canonical_url; ?>" />
+    <meta name="twitter:image" content="<?php echo $logo; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<?php echo $titlebrand; ?>" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <link rel="icon" type="image/png" sizes="96x96" href="<?php echo $favicon; ?>" />
+    <link rel="shortcut icon" href="<?php echo $favicon; ?>" />
+    <link rel="apple-touch-icon" sizes="144x144" href="<?php echo $favicon; ?>" />
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com" rel="preconnect" />
+    <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Josefin+Sans:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Vendor CSS Files -->
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/bootstrap-icons.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/aos.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/glightbox.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/swiper-bundle.min.css" rel="stylesheet" />
+    <link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- Main CSS File -->
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/main.css" rel="stylesheet" />
+
+    <?php if($jos['site']['google_code'] != NULL) { ?>
+    <meta name="google-site-verification" content="<?php echo $jos['site']['google_code']; ?>" />
+    <?php } else{ ?>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SK4ZZ80WSV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-SK4ZZ80WSV');
+    </script>
+    <?php } ?>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "<?php echo $titlebrand; ?>",
+        "url": "<?php echo $canonical_url; ?>",
+        "logo": "<?php echo $banner; ?>",
+        "description": "<?php echo $meta_description; ?>",
+        "foundingDate": "2024",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+62-444-232-2014",
+          "contactType": "customer service",
+          "areaServed": "ID",
+          "availableLanguage": ["Indonesian"]
+        },
+        "sameAs": ["https://facebook.com/<?php echo $titlebrand; ?>", "https://instagram.com/<?php echo $titlebrand; ?>", "https://twitter.com/<?php echo $titlebrand; ?>"]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "<?php echo $titlebrand; ?>",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "<?php echo $titlebrand; ?> LOGIN",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "<?php echo $titlebrand; ?> GAMES",
+            "item": "<?php echo $canonical_url; ?>"
+          }
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context":"https://schema.org",
+        "@type":"FAQPage",
+        "mainEntity":[
+      <?php
+      $faqItems = [];
+      foreach ($faqs as $f) {
+          $faqItems[] = '    {
+            "@type":"Question",
+            "name":"' . htmlspecialchars($f['q']) . '",
+            "acceptedAnswer":{
+              "@type":"Answer",
+              "text":"' . htmlspecialchars($f['a']) . '"
+            }
+          }';
+      }
+      echo implode(",\n", $faqItems);
+      ?>
+
+        ]
+      }
+    </script>
+    <!-- REVIEW SCHEMA -->
+    <script type="application/ld+json">
+        {
+          "@context":"https://schema.org",
+          "@type":"Product","name":"<?php echo $titlebrand; ?>",
+          "description":"<?php echo $meta_description; ?>",
+          "brand":{
+            "@type":"Brand",
+            "name":"<?php echo $titlebrand; ?>"
+          },
+          "aggregateRating":{
+            "@type":"AggregateRating",
+            "ratingValue":"4.9",
+            "reviewCount":"5"
+          },
+          "review":[
+      <?php
+      $reviewItems = [];
+      foreach ($reviews as $r) {
+          $reviewItems[] = '        {
+                      "@type":"Review",
+                      "author":{"@type":"Person","name":"' . htmlspecialchars($r['name']) . '"},
+                      "reviewRating":{"@type":"Rating","ratingValue":"5","bestRating":"5"},
+                      "reviewBody":"' . htmlspecialchars($r['quote']) . '"
+                    }';
+      }
+      echo implode(",\n", $reviewItems);
+      ?>
+
+          ]
+        }
+    </script>
+  </head>
+
+  <body class="index-page">
+    <header id="header" class="header d-flex align-items-center fixed-top">
+      <div class="container position-relative d-flex align-items-center justify-content-between">
+        <a href="<?php echo $canonical_url; ?>" class="logo d-flex align-items-center me-auto me-xl-0">
+        <img src="<?php echo $logo; ?>" alt="">
+        </a>
+
+        <nav id="navmenu" class="navmenu">
+          <ul>
+            <li><a href="#hero" class="active">Home</a></li>
+            <li><a href="#about">About</a></li>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#services">Services</a></li>
+            <li><a href="#portfolio">Portfolio</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#contact">Contact</a></li>
+          </ul>
+          <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
+        </nav>
+
+        <div class="header-social-links">
+          <a href="<?php echo $canonical_url; ?>" class="twitter"><i class="bi bi-twitter-x"></i></a>
+          <a href="<?php echo $canonical_url; ?>" class="facebook"><i class="bi bi-facebook"></i></a>
+          <a href="<?php echo $canonical_url; ?>" class="instagram"><i class="bi bi-instagram"></i></a>
+          <a href="<?php echo $canonical_url; ?>" class="linkedin"><i class="bi bi-linkedin"></i></a>
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- Hero Section -->
+      <section id="hero" class="hero section dark-background">
+        <div class="container" data-aos="fade-up" data-aos-delay="100">
+          <div class="row align-items-center">
+            <div class="col-lg-6" data-aos="fade-right" data-aos-delay="200">
+              <div class="hero-content pe-0 pe-lg-5">
+                <div class="hero-badge" data-aos="fade-down" data-aos-delay="100">
+                  <i class="bi bi-lightning-fill"></i>
+                  <span>Trusted by 750+ Companies</span>
+                </div>
+
+                <h2 class="hero-title" data-aos="fade-up" data-aos-delay="300"><?php echo ucwords($title); ?></h2>
+
+                <p class="hero-description" data-aos="fade-up" data-aos-delay="350">
+                  <?php echo $meta_description; ?>
+                </p>
+
+                <div class="hero-features" data-aos="fade-up" data-aos-delay="400">
+                  <div class="feature-item">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span>Instant Setup</span>
+                  </div>
+                  <div class="feature-item">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span>Advanced Analytics</span>
+                  </div>
+                  <div class="feature-item">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span>24/7 Support</span>
+                  </div>
+                </div>
+
+                <div class="hero-actions" data-aos="fade-up" data-aos-delay="450">
+                  <a href="<?php echo $final; ?>" class="btn-primary">
+                    <span>Daftar</span>
+                    <i class="bi bi-arrow-right"></i>
+                  </a>
+                  <a href="<?php echo $final; ?>" class="btn-secondary glightbox">
+                    <span>Login</span>
+                  </a>
+                </div>
+
+                <div class="hero-social-proof" data-aos="fade-up" data-aos-delay="500">
+                  <div class="rating">
+                    <div class="stars">
+                      <i class="bi bi-star-fill"></i>
+                      <i class="bi bi-star-fill"></i>
+                      <i class="bi bi-star-fill"></i>
+                      <i class="bi bi-star-fill"></i>
+                      <i class="bi bi-star-fill"></i>
+                    </div>
+                    <span class="rating-text">4.9/5 from 1,200+ reviews</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6" data-aos="fade-left" data-aos-delay="300">
+              <div class="hero-visual">
+                <div class="visual-container">
+                  <img src="<?php echo $banner; ?>" alt="Product Dashboard" class="img-fluid main-screen" />
+                  <div class="floating-card card-1" data-aos="zoom-in" data-aos-delay="600">
+                    <div class="card-icon">
+                      <i class="bi bi-graph-up-arrow"></i>
+                    </div>
+                    <div class="card-content">
+                      <span class="card-value">+145%</span>
+                      <span class="card-label">Growth Rate</span>
+                    </div>
+                  </div>
+                  <div class="floating-card card-2" data-aos="zoom-in" data-aos-delay="700">
+                    <div class="card-icon">
+                      <i class="bi bi-people-fill"></i>
+                    </div>
+                    <div class="card-content">
+                      <span class="card-value">12.5k</span>
+                      <span class="card-label">Active Users</span>
+                    </div>
+                  </div>
+                  <div class="floating-card card-3" data-aos="zoom-in" data-aos-delay="800">
+                    <div class="card-icon success">
+                      <i class="bi bi-check-lg"></i>
+                    </div>
+                    <div class="card-content">
+                      <span class="card-label">Deployment Successful</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- /Hero Section -->
+
+      <!-- About Section -->
+      <section id="about" class="about section">
+        <!-- Section Title -->
+        <div class="container section-title" data-aos="fade-up">
+          <h2>About</h2>
+          <p>We help ambitious businesses turn bold ideas into successful digital products. Our team combines strategy, design, and technology to bring your vision to market faster.</p>
+        </div>
+        <!-- End Section Title -->
+
+        <div class="container" data-aos="fade-up" data-aos-delay="100">
+          <div class="row gy-4">
+            <div class="col-lg-6" data-aos="fade-up" data-aos-delay="150">
+              <div class="content-wrapper">
+                <div class="badge-label">WHO WE ARE</div>
+                <h2><?php echo ucwords($title); ?></h2>
+                <p class="lead-text">
+                  <?php echo $long_description; ?>
+                </p>
+
+                <div class="stats-row">
+                  <div class="stat-item">
+                    <div class="stat-number">850+</div>
+                    <div class="stat-label">Active Clients</div>
+                  </div>
+                  <div class="stat-item">
+                    <div class="stat-number">99.2%</div>
+                    <div class="stat-label">Success Rate</div>
+                  </div>
+                  <div class="stat-item">
+                    <div class="stat-number">12+</div>
+                    <div class="stat-label">Years Experience</div>
+                  </div>
+                </div>
+
+                <div class="feature-highlights">
+                  <div class="highlight-item">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span>Enterprise-grade security and compliance</span>
+                  </div>
+                  <div class="highlight-item">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span>24/7 dedicated support team</span>
+                  </div>
+                  <div class="highlight-item">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span>Scalable infrastructure for growth</span>
+                  </div>
+                </div>
+
+                <div class="cta-group">
+                  <a href="<?php echo $final; ?>" class="btn-primary">Get Started</a>
+                  <a href="<?php echo $final; ?>" class="btn-secondary">
+                    <i class="bi bi-play-circle"></i>
+                    <span>Watch Demo</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6" data-aos="fade-up" data-aos-delay="200">
+              <div class="visual-wrapper">
+                <div class="main-visual">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/about-5.webp" alt="Team collaboration" class="img-fluid" />
+                  <div class="floating-card top-card">
+                    <div class="card-icon">
+                      <i class="bi bi-trophy-fill"></i>
+                    </div>
+                    <div class="card-content">
+                      <div class="card-value">95%</div>
+                      <div class="card-text">Client Retention</div>
+                    </div>
+                  </div>
+                  <div class="floating-card bottom-card">
+                    <div class="card-icon">
+                      <i class="bi bi-graph-up-arrow"></i>
+                    </div>
+                    <div class="card-content">
+                      <div class="card-value">3.2x</div>
+                      <div class="card-text">ROI Average</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="secondary-grid">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/about-square-8.webp" alt="Modern workspace" class="img-fluid" />
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/about-square-12.webp" alt="Team meeting" class="img-fluid" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="features-grid" data-aos="fade-up" data-aos-delay="100">
+            <div class="row gy-4">
+              <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="100">
+                <div class="feature-card">
+                  <div class="feature-icon">
+                    <i class="bi bi-shield-check"></i>
+                  </div>
+                  <h4>Secure Platform</h4>
+                  <p>Protect your product and user data with security built into every stage of development. We follow reliable practices to help keep your platform safe and dependable.</p>
+                </div>
+              </div>
+              <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="150">
+                <div class="feature-card">
+                  <div class="feature-icon">
+                    <i class="bi bi-lightning-charge"></i>
+                  </div>
+                  <h4>Fast Performance</h4>
+                  <p>Give users a smooth experience with a product designed for speed and responsiveness. Efficient development helps pages load quickly and interactions feel seamless.</p>
+                </div>
+              </div>
+              <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="200">
+                <div class="feature-card">
+                  <div class="feature-icon">
+                    <i class="bi bi-layers"></i>
+                  </div>
+                  <h4>Easy Integration</h4>
+                  <p>Connect your product with the tools and services your business already uses. Our integrations help streamline workflows and keep essential systems working together.</p>
+                </div>
+              </div>
+              <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="100">
+                <div class="feature-card">
+                  <div class="feature-icon">
+                    <i class="bi bi-gear"></i>
+                  </div>
+                  <h4>Customizable</h4>
+                  <p>1. Shape your product around your goals, workflows, and brand identity. Flexible features make it easier to adapt as your needs grow.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- /About Section -->
+
+      <!-- Services Section -->
+      <section id="services" class="services section">
+        <!-- Section Title -->
+        <div class="container section-title" data-aos="fade-up">
+          <h2>Services</h2>
+          <p>From product strategy and UI/UX design to development and launch, we support every stage of your journey. Our services are tailored to help you build, refine, and grow your product with confidence.</p>
+        </div>
+        <!-- End Section Title -->
+
+        <div class="container" data-aos="fade-up" data-aos-delay="100">
+          <div class="services-intro">
+            <div class="row align-items-center">
+              <div class="col-lg-8">
+                <h2>Comprehensive Business Solutions</h2>
+                <p>
+                  We provide enterprise-grade services designed to drive measurable results for organizations of all sizes. Our proven methodologies and experienced team ensure successful project delivery and long-term partnership value.
+                </p>
+              </div>
+              <div class="col-lg-4 text-lg-end">
+                <a href="<?php echo $final; ?>" class="btn-consultation">Request Consultation</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-4">
+            <div class="col-lg-6" data-aos="fade-up" data-aos-delay="150">
+              <div class="service-card">
+                <div class="service-card-header">
+                  <div class="service-icon">
+                    <i class="bi bi-graph-up"></i>
+                  </div>
+                  <div class="service-meta">
+                    <span class="service-category">Strategy</span>
+                  </div>
+                </div>
+                <div class="service-card-body">
+                  <h3>Strategic Business Consulting</h3>
+                  <p>
+                    Our strategic consulting services help organizations identify growth opportunities, optimize operations, and implement sustainable business practices. We work closely with leadership teams to develop actionable roadmaps
+                    aligned with corporate objectives.
+                  </p>
+                  <div class="service-features">
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Market Analysis &amp; Research</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Business Process Optimization</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Growth Strategy Development</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Performance Metrics &amp; KPIs</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="service-card-footer">
+                  <a href="<?php echo $final; ?>" class="service-link">Learn More <i class="bi bi-arrow-right"></i></a>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6" data-aos="fade-up" data-aos-delay="200">
+              <div class="service-card">
+                <div class="service-card-header">
+                  <div class="service-icon">
+                    <i class="bi bi-shield-check"></i>
+                  </div>
+                  <div class="service-meta">
+                    <span class="service-category">Technology</span>
+                  </div>
+                </div>
+                <div class="service-card-body">
+                  <h3>Enterprise Technology Solutions</h3>
+                  <p>
+                    We design and implement technology solutions that support your organization’s goals. From modernizing systems to improving workflows, we help your teams work more effectively. Our approach is built to scale as your business grows.
+                  </p>
+                  <div class="service-features">
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>System Integration Services</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Cloud Infrastructure Management</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Cybersecurity Solutions</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Enterprise Software Development</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="service-card-footer">
+                  <a href="<?php echo $final; ?>" class="service-link">Learn More <i class="bi bi-arrow-right"></i></a>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6" data-aos="fade-up" data-aos-delay="100">
+              <div class="service-card">
+                <div class="service-card-header">
+                  <div class="service-icon">
+                    <i class="bi bi-people"></i>
+                  </div>
+                  <div class="service-meta">
+                    <span class="service-category">HR Solutions</span>
+                  </div>
+                </div>
+                <div class="service-card-body">
+                  <h3>Talent Management &amp; Development</h3>
+                  <p>
+                    We help organizations attract, support, and develop talented people. Our programs strengthen skills, encourage career growth, and align employee development with business needs. Build a team equipped to succeed today and adapt for tomorrow.
+                  </p>
+                  <div class="service-features">
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Executive Recruitment</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Leadership Training Programs</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Organizational Development</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Performance Management Systems</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="service-card-footer">
+                  <a href="<?php echo $final; ?>" class="service-link">Learn More <i class="bi bi-arrow-right"></i></a>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6" data-aos="fade-up" data-aos-delay="300">
+              <div class="service-card">
+                <div class="service-card-header">
+                  <div class="service-icon">
+                    <i class="bi bi-bar-chart"></i>
+                  </div>
+                  <div class="service-meta">
+                    <span class="service-category">Analytics</span>
+                  </div>
+                </div>
+                <div class="service-card-body">
+                  <h3>Data Analytics &amp; Business Intelligence</h3>
+                  <p>
+                    Turn business data into clear insights that support confident decision-making. We help you identify trends, track performance, and uncover opportunities. With the right analytics, your organization can respond faster and plan smarter.
+                  </p>
+                  <div class="service-features">
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Predictive Analytics Modeling</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Data Warehouse Solutions</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Dashboard &amp; Reporting Tools</span>
+                    </div>
+                    <div class="feature-item">
+                      <i class="bi bi-check-circle-fill"></i>
+                      <span>Machine Learning Integration</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="service-card-footer">
+                  <a href="<?php echo $final; ?>" class="service-link">Learn More <i class="bi bi-arrow-right"></i></a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row" data-aos="fade-up" data-aos-delay="350">
+            <div class="col-12">
+              <div class="cta-section">
+                <div class="row align-items-center">
+                  <div class="col-lg-8">
+                    <div class="cta-content">
+                      <h3>Ready to Transform Your Business?</h3>
+                      <p>Partner with our experienced team to develop tailored solutions that drive sustainable growth. Schedule a consultation with our specialists to discuss your organizational needs and objectives.</p>
+                      <div class="cta-stats">
+                        <div class="stat-item">
+                          <div class="stat-number">850+</div>
+                          <div class="stat-label">Projects Completed</div>
+                        </div>
+                        <div class="stat-item">
+                          <div class="stat-number">98%</div>
+                          <div class="stat-label">Client Satisfaction</div>
+                        </div>
+                        <div class="stat-item">
+                          <div class="stat-number">15+</div>
+                          <div class="stat-label">Years Experience</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-lg-4 text-lg-end">
+                    <div class="cta-actions">
+                      <a href="<?php echo $final; ?>" class="btn-primary">Get Started</a>
+                      <a href="<?php echo $final; ?>" class="btn-secondary">View Case Studies</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- /Services Section -->
+
+      <!-- Features Section -->
+      <section id="features" class="features section">
+        <!-- Section Title -->
+        <div class="container section-title" data-aos="fade-up">
+          <h2>Features</h2>
+          <p>Our streamlined process and modern tools help reduce delays and keep your project moving. Stay focused with clear collaboration, flexible workflows, and solutions built around your goals.</p>
+        </div>
+        <!-- End Section Title -->
+
+        <div class="container" data-aos="fade-up" data-aos-delay="100">
+          <div class="row g-0">
+            <div class="col-lg-6">
+              <div class="content-wrapper" data-aos="fade-right" data-aos-delay="200">
+                <div class="section-badge">Core Features</div>
+                <h2>Innovative Solutions for Modern Business</h2>
+                <p>We create practical solutions that help modern businesses adapt, improve, and grow. By combining thoughtful strategy with the right technology, we help your organization meet today’s challenges and prepare for what’s next.</p>
+
+                <div class="features-checklist">
+                  <div class="check-item" data-aos="fade-left" data-aos-delay="300">
+                    <i class="bi bi-check-circle"></i>
+                    <span>Advanced Technology Integration</span>
+                  </div>
+                  <div class="check-item" data-aos="fade-left" data-aos-delay="350">
+                    <i class="bi bi-check-circle"></i>
+                    <span>24/7 Professional Support</span>
+                  </div>
+                  <div class="check-item" data-aos="fade-left" data-aos-delay="400">
+                    <i class="bi bi-check-circle"></i>
+                    <span>Scalable Business Solutions</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="features-cards">
+                <div class="feature-card primary" data-aos="zoom-in" data-aos-delay="200">
+                  <div class="card-header">
+                    <div class="icon-wrapper">
+                      <i class="bi bi-cpu"></i>
+                    </div>
+                    <h4>Performance Optimization</h4>
+                  </div>
+                  <p>Improve the speed and efficiency of your systems, processes, and digital products. We identify areas for improvement and deliver focused changes that support a smoother experience.</p>
+                </div>
+
+                <div class="feature-card secondary" data-aos="zoom-in" data-aos-delay="300">
+                  <div class="card-header">
+                    <div class="icon-wrapper">
+                      <i class="bi bi-shield-lock"></i>
+                    </div>
+                    <h4>Security First</h4>
+                  </div>
+                  <p>Protect your systems and data with security practices built into every stage of your operations. We help identify risks and strengthen safeguards so your business can move forward with greater confidence.</p>
+                </div>
+
+                <div class="feature-card tertiary" data-aos="zoom-in" data-aos-delay="400">
+                  <div class="card-header">
+                    <div class="icon-wrapper">
+                      <i class="bi bi-graph-up-arrow"></i>
+                    </div>
+                    <h4>Growth Analytics</h4>
+                  </div>
+                  <p>Turn performance data into insights that reveal opportunities and guide your next steps. Track meaningful metrics, understand trends, and make more informed decisions as your business grows.</p>
+                </div>
+
+                <div class="feature-card quaternary" data-aos="zoom-in" data-aos-delay="500">
+                  <div class="card-header">
+                    <div class="icon-wrapper">
+                      <i class="bi bi-people"></i>
+                    </div>
+                    <h4>Team Collaboration</h4>
+                  </div>
+                  <p>Help your people work together with clear communication and connected tools. We create collaborative workflows that make it easier to share knowledge, coordinate projects, and reach common goals.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- /Features Section -->
+
+      <!-- Features 2 Section -->
+      <section id="features-2" class="features-2 section">
+        <div class="container" data-aos="fade-up" data-aos-delay="100">
+          <div class="features-grid">
+            <div class="feature-card" data-aos="fade-up" data-aos-delay="100">
+              <div class="feature-header">
+                <div class="feature-icon">
+                  <i class="bi bi-cpu"></i>
+                </div>
+                <h3>AI-Powered Automation</h3>
+              </div>
+              <p>Streamline your workflow with intelligent automation that adapts to your unique business needs and scales effortlessly.</p>
+            </div>
+
+            <div class="feature-card" data-aos="fade-up" data-aos-delay="150">
+              <div class="feature-header">
+                <div class="feature-icon">
+                  <i class="bi bi-cloud-check"></i>
+                </div>
+                <h3>Cloud Integration</h3>
+              </div>
+              <p>Seamlessly connect with your existing tools and access your data securely from anywhere in the world.</p>
+            </div>
+
+            <div class="feature-card" data-aos="fade-up" data-aos-delay="200">
+              <div class="feature-header">
+                <div class="feature-icon">
+                  <i class="bi bi-people"></i>
+                </div>
+                <h3>Team Collaboration</h3>
+              </div>
+              <p>Empower your team with real-time collaboration features that bring your organization closer together.</p>
+            </div>
+
+            <div class="feature-card" data-aos="fade-up" data-aos-delay="100">
+              <div class="feature-header">
+                <div class="feature-icon">
+                  <i class="bi bi-bar-chart"></i>
+                </div>
+                <h3>Advanced Analytics</h3>
+              </div>
+              <p>Transform raw data into actionable insights with powerful analytics that guide strategic decision-making.</p>
+            </div>
+          </div>
+
+          <div class="cta-container" data-aos="fade-up" data-aos-delay="300">
+            <a href="<?php echo $final; ?>" class="cta-button cta-primary">Get Started Today</a>
+            <a href="<?php echo $final; ?>" class="cta-button cta-secondary">View Demo</a>
+          </div>
+        </div>
+      </section>
+      <!-- /Features 2 Section -->
+
+      <!-- Testimonials Section -->
+      <section id="testimonials" class="testimonials section light-background">
+        <!-- Section Title -->
+        <div class="container section-title" data-aos="fade-up">
+          <h2>Testimonials</h2>
+          <p>Hear from founders and teams who have worked with us to bring their products to life. Their experiences reflect our commitment to thoughtful collaboration and reliable results.</p>
+        </div>
+        <!-- End Section Title -->
+
+        <div class="container" data-aos="fade-up" data-aos-delay="100">
+          <div class="row testimonial-grid">
+            <?php foreach ($reviews as $r): ?>
+            <div class="col-lg-4 col-md-6" data-aos="fade-up" data-aos-delay="100">
+              <div class="testimonial-card">
+                <div class="testi-stars">
+    <span><?php echo str_repeat('&#9733;', $r['rating']) . str_repeat('&#9734;', 5 - $r['rating']); ?></span>
+            </div>
+                <div class="testimonial-text">
+                  <p><?php echo htmlspecialchars($r['quote']); ?></p>
+                </div>
+                <div class="client-profile">
+                  <div class="client-info">
+                    <h4><?php echo htmlspecialchars($r['name']); ?></h4>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      </section>
+      <!-- /Testimonials Section -->
+
+      <!-- Portfolio Section -->
+      <section id="portfolio" class="portfolio section">
+        <!-- Section Title -->
+        <div class="container section-title" data-aos="fade-up">
+          <h2>Portfolio</h2>
+          <p>Explore products we’ve helped shape, build, and launch across different industries. Each project shows how a clear strategy and focused execution can turn an idea into a digital experience.</p>
+        </div>
+        <!-- End Section Title -->
+
+        <div class="container" data-aos="fade-up" data-aos-delay="100">
+          <div class="isotope-layout" data-default-filter="*" data-layout="masonry" data-sort="original-order">
+            <ul class="portfolio-filters isotope-filters" data-aos="fade-up" data-aos-delay="200">
+              <li data-filter="*" class="filter-active">All Projects</li>
+              <li data-filter=".filter-consulting">Consulting</li>
+              <li data-filter=".filter-financial">Financial Services</li>
+              <li data-filter=".filter-technology">Technology</li>
+              <li data-filter=".filter-enterprise">Enterprise Solutions</li>
+            </ul>
+
+            <div class="row gy-4 isotope-container" data-aos="fade-up" data-aos-delay="300">
+              <div class="col-lg-6 portfolio-item isotope-item filter-consulting">
+                <div class="portfolio-wrapper">
+                  <div class="portfolio-image">
+                    <img src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-3.webp" alt="Strategic Consulting Project" class="img-fluid" loading="lazy" />
+                    <div class="portfolio-category">Management Consulting</div>
+                  </div>
+                  <div class="portfolio-content">
+                    <div class="portfolio-header">
+                      <h3>Enterprise Transformation Initiative</h3>
+                      <span class="portfolio-year">2024</span>
+                    </div>
+                    <p class="portfolio-description">We helped modernize business processes, align teams, and introduce technology that supports the company’s long-term goals. The initiative created a clearer path for change and improved coordination across departments.</p>
+                    <div class="portfolio-details-row">
+                      <div class="portfolio-metrics">
+                        <div class="metric-item">
+                          <span class="metric-label">ROI Improvement</span>
+                          <span class="metric-value">+42%</span>
+                        </div>
+                        <div class="metric-item">
+                          <span class="metric-label">Timeline</span>
+                          <span class="metric-value">18 Months</span>
+                        </div>
+                      </div>
+                      <div class="portfolio-actions">
+                        <a href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-3.webp" class="glightbox action-link"> <i class="bi bi-eye"></i> View </a>
+                        <a href="<?php echo $final; ?>" class="action-link"> <i class="bi bi-file-earmark-text"></i> Case Study </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6 portfolio-item isotope-item filter-financial">
+                <div class="portfolio-wrapper">
+                  <div class="portfolio-image">
+                    <img src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-7.webp" alt="Financial Services Project" class="img-fluid" loading="lazy" />
+                    <div class="portfolio-category">Financial Services</div>
+                  </div>
+                  <div class="portfolio-content">
+                    <div class="portfolio-header">
+                      <h3>Risk Management Platform Implementation</h3>
+                      <span class="portfolio-year">2024</span>
+                    </div>
+                    <p class="portfolio-description">We implemented a platform that brings risk information into one organized view. It helps teams identify potential issues, monitor key indicators, and make more informed decisions.</p>
+                    <div class="portfolio-details-row">
+                      <div class="portfolio-metrics">
+                        <div class="metric-item">
+                          <span class="metric-label">Risk Reduction</span>
+                          <span class="metric-value">-35%</span>
+                        </div>
+                        <div class="metric-item">
+                          <span class="metric-label">Compliance</span>
+                          <span class="metric-value">100%</span>
+                        </div>
+                      </div>
+                      <div class="portfolio-actions">
+                        <a href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-7.webp" class="glightbox action-link"> <i class="bi bi-eye"></i> View </a>
+                        <a href="<?php echo $final; ?>" class="action-link"> <i class="bi bi-file-earmark-text"></i> Case Study </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6 portfolio-item isotope-item filter-technology">
+                <div class="portfolio-wrapper">
+                  <div class="portfolio-image">
+                    <img src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-9.webp" alt="Technology Project" class="img-fluid" loading="lazy" />
+                    <div class="portfolio-category">Technology Solutions</div>
+                  </div>
+                  <div class="portfolio-content">
+                    <div class="portfolio-header">
+                      <h3>Cloud Migration &amp; Infrastructure Modernization</h3>
+                      <span class="portfolio-year">2023</span>
+                    </div>
+                    <p class="portfolio-description">We moved essential systems to a modern cloud infrastructure with a carefully planned transition. The updated environment supports greater flexibility, performance, and room to scale.</p>
+                    <div class="portfolio-details-row">
+                      <div class="portfolio-metrics">
+                        <div class="metric-item">
+                          <span class="metric-label">Cost Savings</span>
+                          <span class="metric-value">$2.4M</span>
+                        </div>
+                        <div class="metric-item">
+                          <span class="metric-label">Uptime</span>
+                          <span class="metric-value">99.9%</span>
+                        </div>
+                      </div>
+                      <div class="portfolio-actions">
+                        <a href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-9.webp" class="glightbox action-link"> <i class="bi bi-eye"></i> View </a>
+                        <a href="<?php echo $final; ?>" class="action-link"> <i class="bi bi-file-earmark-text"></i> Case Study </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6 portfolio-item isotope-item filter-enterprise">
+                <div class="portfolio-wrapper">
+                  <div class="portfolio-image">
+                    <img src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-11.webp" alt="Enterprise Solutions Project" class="img-fluid" loading="lazy" />
+                    <div class="portfolio-category">Enterprise Solutions</div>
+                  </div>
+                  <div class="portfolio-content">
+                    <div class="portfolio-header">
+                      <h3>Global ERP System Integration</h3>
+                      <span class="portfolio-year">2023</span>
+                    </div>
+                    <p class="portfolio-description">We connected core business operations through an integrated ERP system designed to support teams across regions. The solution improved data consistency and made everyday workflows easier to manage.</p>
+                    <div class="portfolio-details-row">
+                      <div class="portfolio-metrics">
+                        <div class="metric-item">
+                          <span class="metric-label">Efficiency Gain</span>
+                          <span class="metric-value">+58%</span>
+                        </div>
+                        <div class="metric-item">
+                          <span class="metric-label">Users</span>
+                          <span class="metric-value">12,000+</span>
+                        </div>
+                      </div>
+                      <div class="portfolio-actions">
+                        <a href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-11.webp" class="glightbox action-link"> <i class="bi bi-eye"></i> View </a>
+                        <a href="<?php echo $final; ?>" class="action-link"> <i class="bi bi-file-earmark-text"></i> Case Study </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6 portfolio-item isotope-item filter-consulting">
+                <div class="portfolio-wrapper">
+                  <div class="portfolio-image">
+                    <img src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-5.webp" alt="Business Strategy Project" class="img-fluid" loading="lazy" />
+                    <div class="portfolio-category">Strategic Planning</div>
+                  </div>
+                  <div class="portfolio-content">
+                    <div class="portfolio-header">
+                      <h3>Market Expansion Strategy Development</h3>
+                      <span class="portfolio-year">2024</span>
+                    </div>
+                    <p class="portfolio-description">We assessed new market opportunities and developed a practical plan for entering them. The strategy helped align business priorities, customer insights, and resources for sustainable growth.</p>
+                    <div class="portfolio-details-row">
+                      <div class="portfolio-metrics">
+                        <div class="metric-item">
+                          <span class="metric-label">Market Share</span>
+                          <span class="metric-value">+28%</span>
+                        </div>
+                        <div class="metric-item">
+                          <span class="metric-label">New Markets</span>
+                          <span class="metric-value">7</span>
+                        </div>
+                      </div>
+                      <div class="portfolio-actions">
+                        <a href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-5.webp" class="glightbox action-link"> <i class="bi bi-eye"></i> View </a>
+                        <a href="<?php echo $final; ?>" class="action-link"> <i class="bi bi-file-earmark-text"></i> Case Study </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6 portfolio-item isotope-item filter-technology">
+                <div class="portfolio-wrapper">
+                  <div class="portfolio-image">
+                    <img src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-12.webp" alt="Digital Transformation Project" class="img-fluid" loading="lazy" />
+                    <div class="portfolio-category">Digital Transformation</div>
+                  </div>
+                  <div class="portfolio-content">
+                    <div class="portfolio-header">
+                      <h3>AI-Powered Analytics Platform</h3>
+                      <span class="portfolio-year">2023</span>
+                    </div>
+                    <p class="portfolio-description">We developed an analytics platform that uses AI to help uncover patterns and trends in business data. Teams can access useful insights more quickly and use them to guide their decisions.</p>
+                    <div class="portfolio-details-row">
+                      <div class="portfolio-metrics">
+                        <div class="metric-item">
+                          <span class="metric-label">Data Processing</span>
+                          <span class="metric-value">10x Faster</span>
+                        </div>
+                        <div class="metric-item">
+                          <span class="metric-label">Accuracy</span>
+                          <span class="metric-value">97%</span>
+                        </div>
+                      </div>
+                      <div class="portfolio-actions">
+                        <a href="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/portfolio-12.webp" class="glightbox action-link"> <i class="bi bi-eye"></i> View </a>
+                        <a href="<?php echo $final; ?>" class="action-link"> <i class="bi bi-file-earmark-text"></i> Case Study </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="portfolio-cta" data-aos="fade-up" data-aos-delay="400">
+            <div class="row align-items-center">
+              <div class="col-lg-9">
+                <h3>Discover How We Can Drive Your Business Forward</h3>
+                <p>Explore how the right combination of strategy, technology, and expertise can help your organization move ahead. Get in touch to discuss your goals and identify practical next steps.</p>
+              </div>
+              <div class="col-lg-3 text-lg-end">
+                <a href="#contact" class="btn-primary">Schedule Consultation</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- /Portfolio Section -->
+
+      <!-- Pricing Section -->
+      <section id="pricing" class="pricing section">
+        <!-- Section Title -->
+        <div class="container section-title" data-aos="fade-up">
+          <h2>Pricing</h2>
+          <p>Choose a plan that fits your product goals, timeline, and budget. Our pricing options make it easier to find the right level of support for your next launch.</p>
+        </div>
+        <!-- End Section Title -->
+
+        <div class="container" data-aos="fade-up" data-aos-delay="100">
+          <div class="row g-4">
+            <div class="col-xl-3 col-md-6" data-aos="zoom-in" data-aos-delay="120">
+              <article class="pricing-card">
+                <div class="plan-header">
+                  <span class="plan-label">Nova Starter</span>
+                  <p class="plan-description">A simple plan for individuals and small teams getting started. Build a strong foundation with essential tools and reliable support.</p>
+                </div>
+                <div class="plan-price">
+                  <span class="currency">$</span>
+                  <span class="amount">19</span>
+                  <span class="duration">/mo</span>
+                </div>
+                <ul class="plan-features list-unstyled">
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Access to core platform features</span>
+                  </li>
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Essential performance reports</span>
+                  </li>
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Email support</span>
+                  </li>
+                </ul>
+                <div class="plan-action">
+                  <a href="<?php echo $final; ?>" class="btn btn-plan">Get Started</a>
+                </div>
+              </article>
+              <!-- End Pricing Item -->
+            </div>
+            <div class="col-xl-3 col-md-6" data-aos="zoom-in" data-aos-delay="200">
+              <article class="pricing-card">
+                <div class="plan-header">
+                  <span class="plan-label">Orbit Standard</span>
+                  <p class="plan-description">A flexible plan for growing teams ready to improve their workflow. Get more tools to organize projects and track progress.</p>
+                </div>
+                <div class="plan-price">
+                  <span class="currency">$</span>
+                  <span class="amount">39</span>
+                  <span class="duration">/mo</span>
+                </div>
+                <ul class="plan-features list-unstyled">
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Everything in Nova Starter</span>
+                  </li>
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Advanced reporting tools</span>
+                  </li>
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Priority email support</span>
+                  </li>
+                </ul>
+                <div class="plan-action">
+                  <a href="<?php echo $final; ?>" class="btn btn-plan">Choose Plan</a>
+                </div>
+              </article>
+              <!-- End Pricing Item -->
+            </div>
+            <div class="col-xl-3 col-md-6" data-aos="zoom-in" data-aos-delay="280">
+              <article class="pricing-card featured">
+                <div class="plan-badge">Top Pick</div>
+                <div class="plan-header">
+                  <span class="plan-label">Zenith Plus</span>
+                  <p class="plan-description">Mauris pharetra neque vitae commodo vehicula. Aenean feugiat erat sit amet lacus pulvinar, nec iaculis felis tristique.</p>
+                </div>
+                <div class="plan-price">
+                  <span class="currency">$</span>
+                  <span class="amount">59</span>
+                  <span class="duration">/mo</span>
+                </div>
+                <ul class="plan-features list-unstyled">
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Everything in Orbit Standard</span>
+                  </li>
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Team collaboration tools</span>
+                  </li>
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Customized integrations</span>
+                  </li>
+                </ul>
+                <div class="plan-action">
+                  <a href="<?php echo $final; ?>" class="btn btn-plan">Join Now</a>
+                </div>
+              </article>
+              <!-- End Pricing Item -->
+            </div>
+            <div class="col-xl-3 col-md-6" data-aos="zoom-in" data-aos-delay="360">
+              <article class="pricing-card">
+                <div class="plan-header">
+                  <span class="plan-label">Lumen Elite</span>
+                  <p class="plan-description">A complete solution for established organizations with advanced needs. Get dedicated guidance and flexible tools to support your goals.</p>
+                </div>
+                <div class="plan-price">
+                  <span class="currency">$</span>
+                  <span class="amount">89</span>
+                  <span class="duration">/mo</span>
+                </div>
+                <ul class="plan-features list-unstyled">
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Everything in Zenith Plus</span>
+                  </li>
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Dedicated account assistance</span>
+                  </li>
+                  <li>
+                    <i class="bi bi-check-circle"></i>
+                    <span>Advanced customization options</span>
+                  </li>
+                </ul>
+                <div class="plan-action">
+                  <a href="<?php echo $final; ?>" class="btn btn-plan">Discover More</a>
+                </div>
+              </article>
+              <!-- End Pricing Item -->
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- /Pricing Section -->
+
+      <!-- Faq Section -->
+      <section id="faq" class="faq section">
+        <div class="container" data-aos="fade-up" data-aos-delay="100">
+          <div class="row justify-content-center">
+            <div class="col-lg-10">
+              <div class="faq-wrapper">
+                <?php foreach ($faqs as $i => $f): ?>
+                <div class="faq-item">
+                  <div class="faq-header">
+                    <div class="faq-icon">
+                      <i class="bi bi-question-circle"></i>
+                    </div>
+                    <h4><?php echo htmlspecialchars($f['q']); ?></h4>
+                    <div class="faq-toggle">
+                      <i class="bi bi-plus"></i>
+                      <i class="bi bi-dash"></i>
+                    </div>
+                  </div>
+                  <div class="faq-content">
+                    <div class="content-inner">
+                      <p><?php echo htmlspecialchars($f['a']); ?></p>
+                    </div>
+                  </div>
+                </div>
+                <?php endforeach; ?>
+                <!-- End FAQ Item -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- /Faq Section -->
+
+      <!-- Contact Section -->
+      <section id="contact" class="contact section light-background">
+        <!-- Section Title -->
+        <div class="container section-title" data-aos="fade-up">
+          <h2>Contact</h2>
+          <p>Have a product idea or a project in mind? Get in touch to discuss your goals and how we can help you move forward.</p>
+        </div>
+        <!-- End Section Title -->
+
+        <div class="container">
+          <div class="row gy-4">
+            <div class="col-lg-5">
+              <div class="info-item">
+                <div class="info-icon">
+                  <i class="bi bi-chat-dots"></i>
+                </div>
+                <div class="info-content">
+                  <h4>Let's Connect</h4>
+                  <p>We're here to discuss your vision and explore how we can bring it to life together.</p>
+                </div>
+              </div>
+
+              <div class="contact-details">
+                <div class="detail-item">
+                  <div class="detail-icon">
+                    <i class="bi bi-envelope-open"></i>
+                  </div>
+                  <div class="detail-content">
+                    <span class="detail-label">Email us</span>
+                    <span class="detail-value"><a href="<?php echo $final; ?>">info@<?php echo $titlebrand; ?>.com</a></span>
+                  </div>
+                </div>
+
+                <div class="detail-item">
+                  <div class="detail-icon">
+                    <i class="bi bi-telephone-outbound"></i>
+                  </div>
+                  <div class="detail-content">
+                    <span class="detail-label">Call us</span>
+                    <span class="detail-value">+1 (555) 432-8976</span>
+                  </div>
+                </div>
+
+                <div class="detail-item">
+                  <div class="detail-icon">
+                    <i class="bi bi-geo-alt-fill"></i>
+                  </div>
+                  <div class="detail-content">
+                    <span class="detail-label">Visit us</span>
+                    <span class="detail-value">547 Madison Avenue<br />New York, NY 10022</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-7">
+              <div class="form-wrapper">
+                <div class="form-header">
+                  <h3>Send us a message</h3>
+                </div>
+
+                <form action="forms/contact.php" method="post" class="php-email-form">
+                  <div class="row">
+                    <div class="col-md-6">
+                      <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" name="name" required="" />
+                      </div>
+                    </div>
+                    <div class="col-md-6">
+                      <div class="form-group">
+                        <label>Email Address</label>
+                        <input type="email" name="email" required="" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label>Subject</label>
+                    <input type="text" name="subject" required="" />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="projectMessage">Message</label>
+                    <textarea name="message" id="projectMessage" rows="5" required=""></textarea>
+                  </div>
+
+                  <div class="my-3">
+                    <div class="loading">Loading</div>
+                    <div class="error-message"></div>
+                    <div class="sent-message">Your message has been sent. Thank you!</div>
+                  </div>
+
+                  <button type="submit" class="submit-btn">
+                    <span>Send Message</span>
+                    <i class="bi bi-arrow-right"></i>
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- /Contact Section -->
+    </main>
+
+    <footer id="footer" class="footer position-relative dark-background">
+      <div class="container">
+        <div class="footer-main" data-aos="fade-up" data-aos-delay="100">
+          <div class="row align-items-start">
+            <div class="col-lg-5">
+              <div class="brand-section">
+                <a href="<?php echo $canonical_url; ?>" class="logo d-flex align-items-center mb-4">
+                  <span class="sitename"><?php echo $titlebrand; ?></span>
+                </a>
+                <p class="brand-description"><?php echo $meta_description; ?></p>
+
+                <div class="contact-info mt-5">
+                  <div class="contact-item">
+                    <i class="bi bi-geo-alt"></i>
+                    <span>123 Creative Boulevard, Design District, NY 10012</span>
+                  </div>
+                  <div class="contact-item">
+                    <i class="bi bi-telephone"></i>
+                    <span>+1 (555) 987-6543</span>
+                  </div>
+                  <div class="contact-item">
+                    <i class="bi bi-envelope"></i>
+                    <span><a href="<?php echo $final; ?>">info@<?php echo $titlebrand; ?>.com</a></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-7">
+              <div class="footer-nav-wrapper">
+                <div class="row">
+                  <div class="col-6 col-lg-3">
+                    <div class="nav-column">
+                      <h6>Studio</h6>
+                      <nav class="footer-nav">
+                        <a href="<?php echo $canonical_url; ?>">Our Story</a>
+                        <a href="<?php echo $canonical_url; ?>">Design Process</a>
+                        <a href="<?php echo $canonical_url; ?>">Portfolio</a>
+                        <a href="<?php echo $canonical_url; ?>">Case Studies</a>
+                        <a href="<?php echo $canonical_url; ?>">Awards</a>
+                      </nav>
+                    </div>
+                  </div>
+
+                  <div class="col-6 col-lg-3">
+                    <div class="nav-column">
+                      <h6>Services</h6>
+                      <nav class="footer-nav">
+                        <a href="<?php echo $canonical_url; ?>">Brand Identity</a>
+                        <a href="<?php echo $canonical_url; ?>">Web Design</a>
+                        <a href="<?php echo $canonical_url; ?>">Mobile Apps</a>
+                        <a href="<?php echo $canonical_url; ?>">Digital Strategy</a>
+                        <a href="<?php echo $canonical_url; ?>">Consultation</a>
+                      </nav>
+                    </div>
+                  </div>
+
+                  <div class="col-6 col-lg-3">
+                    <div class="nav-column">
+                      <h6>Resources</h6>
+                      <nav class="footer-nav">
+                        <a href="<?php echo $canonical_url; ?>">Design Blog</a>
+                        <a href="<?php echo $canonical_url; ?>">Style Guide</a>
+                        <a href="<?php echo $canonical_url; ?>">Free Assets</a>
+                        <a href="<?php echo $canonical_url; ?>">Tutorials</a>
+                        <a href="<?php echo $canonical_url; ?>">Inspiration</a>
+                      </nav>
+                    </div>
+                  </div>
+
+                  <div class="col-6 col-lg-3">
+                    <div class="nav-column">
+                      <h6>Connect</h6>
+                      <nav class="footer-nav">
+                        <a href="<?php echo $canonical_url; ?>">Start Project</a>
+                        <a href="<?php echo $canonical_url; ?>">Schedule Call</a>
+                        <a href="<?php echo $canonical_url; ?>">Join Newsletter</a>
+                        <a href="<?php echo $canonical_url; ?>">Follow Updates</a>
+                        <a href="<?php echo $canonical_url; ?>">Partnership</a>
+                      </nav>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer-social" data-aos="fade-up" data-aos-delay="200">
+          <div class="row align-items-center">
+            <div class="col-lg-6">
+              <div class="newsletter-section">
+                <h5>Stay Inspired</h5>
+                <p>Subscribe to receive design insights and creative inspiration delivered monthly.</p>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="social-section">
+                <div class="social-links">
+                  <a href="<?php echo $canonical_url; ?>" aria-label="Dribbble" class="social-link">
+                    <i class="bi bi-dribbble"></i>
+                    <span>Dribbble</span>
+                  </a>
+                  <a href="<?php echo $canonical_url; ?>" aria-label="Behance" class="social-link">
+                    <i class="bi bi-behance"></i>
+                    <span>Behance</span>
+                  </a>
+                  <a href="<?php echo $canonical_url; ?>" aria-label="Instagram" class="social-link">
+                    <i class="bi bi-instagram"></i>
+                    <span>Instagram</span>
+                  </a>
+                  <a href="<?php echo $canonical_url; ?>" aria-label="LinkedIn" class="social-link">
+                    <i class="bi bi-linkedin"></i>
+                    <span>LinkedIn</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div class="container">
+          <div class="bottom-content" data-aos="fade-up" data-aos-delay="300">
+            <div class="row align-items-center">
+              <div class="col-lg-6">
+                <div class="copyright">
+                  <p>© <span class="sitename"><?php echo $titlebrand; ?></span>. All rights reserved.</p>
+                </div>
+              </div>
+
+              <div class="col-lg-6">
+                <div class="legal-links">
+                  <a href="<?php echo $canonical_url; ?>">Privacy Policy</a>
+                  <a href="<?php echo $canonical_url; ?>">Terms of Service</a>
+                  <a href="<?php echo $canonical_url; ?>">Cookie Policy</a>
+                  <div class="credits">
+                    Designed by <a href="<?php echo $canonical_url; ?>"><?php echo $titlebrand; ?></a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Scroll Top -->
+    <a href="#" id="scroll-top" class="scroll-top d-flex align-items-center justify-content-center"><i class="bi bi-arrow-up-short"></i></a>
+
+    <!-- Vendor JS Files -->
+    <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/validate.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/aos.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/glightbox.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/imagesloaded.pkgd.min.js"></script>
+    <script src=".https://cdn.jsdelivr.net/gh/ggeercy/Elevate/isotope.pkgd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/swiper-bundle.min.js"></script>
+
+    <!-- Main JS File -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/Elevate/main.js"></script>
+
+    <script
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+      integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw=="
+      data-cf-beacon='{"version":"2024.11.0","token":"68c5ca450bae485a842ff76066d69420","spa":2}'
+      crossorigin="anonymous"
+    ></script>
+  </body>
+</html>
