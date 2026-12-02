@@ -1,0 +1,269 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+    <style amp-boilerplate>
+      body {
+        -webkit-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -moz-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -ms-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+      }
+      @-webkit-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-moz-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-ms-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-o-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
+    <noscript
+      ><style amp-boilerplate>
+        body {
+          -webkit-animation: none;
+          -moz-animation: none;
+          -ms-animation: none;
+          animation: none;
+        }
+      </style></noscript
+    >
+    <script async src="https://cdn.ampproject.org/v0.js"></script>
+    <style amp-custom>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #fff;
+        font-family: 'Inter', Arial, sans-serif;
+        color: #111;
+      }
+      .wrap {
+        max-width: 480px;
+        margin: 0 auto;
+        background: #fff;
+      }
+      .hero {
+        background: #000;
+        color: #fff;
+        padding: 20px 24px 20px;
+        border-radius: 12px 12px 0 0;
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 34px;
+      }
+      .logo {
+        font-size: 16px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .logo i {
+        font-style: italic;
+        font-weight: 700;
+        font-size: 20px;
+      }
+      .login {
+        border: 1px solid #d9b860;
+        color: #d9b860;
+        text-decoration: none;
+        font-size: 11px;
+        padding: 6px 14px;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.35;
+        font-weight: 500;
+        margin: 0 0 20px;
+      }
+      .btn {
+        display: block;
+        background: #fff;
+        color: #111;
+        text-align: center;
+        text-decoration: none;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 14px 0;
+      }
+      .part {
+        text-align: center;
+        margin: 34px 0 0;
+      }
+      .rev {
+        padding: 26px 30px 0;
+      }
+      .rev h2 {
+        font-size: 12px;
+        line-height: 1.45;
+        font-weight: 600;
+        margin: 0 0 18px;
+      }
+      .stars {
+        color: #2f5aa8;
+        font-size: 11px;
+        letter-spacing: 2px;
+        margin: 0 0 10px;
+      }
+      .rev p.q {
+        font-size: 11px;
+        line-height: 1.9;
+        margin: 0 0 8px;
+        color: #222;
+      }
+      .rev p.by {
+        font-size: 11px;
+        margin: 0 0 30px;
+      }
+      .center {
+        text-align: center;
+      }
+      .dark {
+        display: inline-block;
+        background: #000;
+        color: #fff;
+        text-decoration: none;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 12px 22px;
+      }
+      .prod {
+        display: flex;
+        gap: 22px;
+        align-items: center;
+        padding: 34px 60px 40px;
+      }
+      .prod .ph {
+        flex: 0 0 125px;
+        background: #0b1a3a;
+      }
+      .prod .tx {
+        flex: 1;
+      }
+      .prod small {
+        display: block;
+        font-size: 11px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: #555;
+        margin-bottom: 8px;
+      }
+      .prod h3 {
+        font-size: 11px;
+        font-weight: 700;
+        margin: 0 0 8px;
+      }
+      .prod p {
+        font-size: 11px;
+        line-height: 1.7;
+        margin: 0 0 14px;
+        color: #333;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="hero">
+        <div class="nav">
+          <div class="logo"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+          <a class="login" href="<?php echo $final; ?>">Daftar</a>
+          <a class="login" href="<?php echo $final; ?>">Login</a>
+        </div>
+        <h1><?php echo ucwords($title); ?></h1>
+        <a class="btn" href="<?php echo $final; ?>">LOGIN</a>
+        <div class="part"><amp-img src="<?php echo $banner; ?>" width="260" height="250" layout="responsive" alt="Machined metal bracket part PRO1784"></amp-img></div>
+      </div>
+      <div class="rev">
+        <h2>What your peers have to say about part <?php echo $titlebrand; ?></h2>
+        <div class="stars">★★★★★</div>
+        <p class="q"><?php echo $meta_description; ?></p>
+        <p class="by">— Customer</p>
+      </div>
+      <div class="center"><a class="dark" href="<?php echo $final; ?>">Shop <?php echo $titlebrand; ?></a></div>
+      <div class="prod">
+        <div class="ph"><amp-img src="<?php echo $banner; ?>" width="125" height="145" layout="responsive" alt="Machined aluminum block lit in blue"></amp-img></div>
+        <div class="tx">
+          <small>Related</small>
+          <h3>Part #PRO1785</h3>
+          <p>Precision machined for demanding applications, built to last.</p>
+          <a class="dark" href="<?php echo $final; ?>">Shop Now</a>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,1845 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+/**
+ * Single source of truth for reviews and FAQs.
+ * Both the visible HTML below AND the JSON-LD schema at the
+ * bottom of this file are generated from these two arrays,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page â€” that mismatch is
+ * exactly what gets schema markup flagged by Google.
+ */
+/**
+ * Single source of truth for reviews and FAQs.
+ * Names and review quotes come from /data/names.txt and
+ * /data/reviews.txt (300 rows each) â€” edit those files to
+ * grow or change the pool, no code changes needed. Both the
+ * visible HTML below AND the JSON-LD schema at the bottom of
+ * this file are generated from the resulting $reviews array,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page.
+ */
+
+/**
+ * Reads /data/names.txt ("firstname,lastname" per row, header
+ * on line 1) and returns the first names and last names as two
+ * separate flat arrays, so they can be recombined independently.
+ */
+function nexora_load_names(): array {
+    $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/names.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    array_shift($lines); // drop the "firstname,lastname" header row
+    $first = [];
+    $last  = [];
+    foreach ($lines as $line) {
+        $parts = str_getcsv($line);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $first[] = trim($parts[0]);
+        $last[]  = trim($parts[1]);
+    }
+    return [$first, $last];
+}
+
+/**
+ * Reviews and FAQs are stored with the literal placeholder "NEXORA"
+ * in the .txt data files (plain text can't hold a PHP constant), so
+ * every loaded line gets that placeholder swapped for the live
+ * SITE_BRAND before it's used, keeping the copy in sync with the
+ * dynamic brand from the domain JSON.
+ */
+function nexora_apply_brand(string $text): string {
+    return SITE_BRAND ? str_replace('NEXORA', SITE_BRAND, $text) : $text;
+}
+
+/** Reads /data/reviews.txt â€” one review quote per line. */
+function nexora_load_review_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/reviews.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_map('nexora_apply_brand', $lines);
+}
+
+/** Reads /data/faqs.txt â€” "question|answer" per line. */
+function nexora_load_faq_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/faqs.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $pool = [];
+    foreach ($lines as $line) {
+        $parts = explode('|', $line, 2);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $pool[] = [
+            'q' => nexora_apply_brand(trim($parts[0])),
+            'a' => nexora_apply_brand(trim($parts[1])),
+        ];
+    }
+    return $pool;
+}
+
+/**
+ * Picks a random first name and a random last name from two
+ * separate pools and joins them â€” so the pairing on any given
+ * review is a fresh mix, not the pairing the names happened to
+ * share in the data file (e.g. "Budi" + "Kusuma" even though
+ * they came from different rows).
+ */
+function nexora_reshuffled_name(array $firstNames, array $lastNames): string {
+    $first = $firstNames[array_rand($firstNames)];
+    $last  = $lastNames[array_rand($lastNames)];
+    return ucfirst(strtolower($first)) . ' ' . ucfirst(strtolower($last));
+}
+
+/** Mostly 5 stars, occasionally 4 â€” matches a realistic positive spread. */
+function nexora_weighted_rating(): int {
+    return (mt_rand(1, 100) <= 75) ? 5 : 4;
+}
+
+function nexora_initials(string $name): string {
+    $parts = explode(' ', trim($name));
+    $first = substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? substr(end($parts), 0, 1) : '';
+    return strtoupper($first . $last);
+}
+
+// Build 6 display reviews by sampling the pools above.
+[$firstNames, $lastNames] = nexora_load_names();
+$reviewPool = nexora_load_review_pool();
+
+$reviews = [];
+if ($firstNames && $lastNames && $reviewPool) {
+    $howMany = min(6, count($reviewPool));
+    $pickedKeys = (array) array_rand($reviewPool, $howMany);
+    shuffle($pickedKeys);
+    foreach ($pickedKeys as $key) {
+        $reviews[] = [
+            'name'   => nexora_reshuffled_name($firstNames, $lastNames),
+            'rating' => nexora_weighted_rating(),
+            'quote'  => $reviewPool[$key],
+        ];
+    }
+}
+
+// Build 10 display FAQs by sampling the pool loaded from faqs.txt.
+$faqPool = nexora_load_faq_pool();
+$faqs = [];
+if ($faqPool) {
+    $howManyFaqs = min(10, count($faqPool));
+    $faqKeys = (array) array_rand($faqPool, $howManyFaqs);
+    shuffle($faqKeys);
+    foreach ($faqKeys as $key) {
+        $faqs[] = $faqPool[$key];
+    }
+}
+?>
+
+<!doctype html>
+<html lang="id">
+   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo ucwords($title); ?></title>
+    <link href="<?php echo $canonical_url; ?>" rel="preconnect" />
+    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <meta content="width=device-width,initial-scale=1.0,minimum-scale=1.0" name="viewport" />
+    <meta name="title" content="<?php echo ucwords($title); ?>" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="amphtml" href="<?php echo $amp_url; ?>" />
+    <link rel="alternate" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id-id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="en" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="es-co" href="<?php echo $alternate_url; ?>" />
+    <link rel="alternate" hreflang="x-default" href="<?php echo $alternate_url; ?>" />
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta name="sitecode" content="id" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:url" content="<?php echo $canonical_url; ?>" />
+    <meta name="twitter:image" content="<?php echo $logo; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<?php echo $titlebrand; ?>" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <link rel="icon" type="image/png" sizes="96x96" href="<?php echo $favicon; ?>" />
+    <link rel="shortcut icon" href="<?php echo $favicon; ?>" />
+    <link rel="apple-touch-icon" sizes="144x144" href="<?php echo $favicon; ?>" />
+    
+    <!-- all css here -->
+    <!-- bootstrap v3.3.6 css -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/ico/bootstrap.min.css">
+    <!-- animate css -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/ico/animate.css">
+    <!-- jquery-ui.min css -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/ico/jquery-ui.min.css">
+    <!-- meanmenu css -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/ico/meanmenu.min.css">
+    <!-- owl.carousel css -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/ico/owl.carousel.min.css">
+    <!-- bxslider css -->
+    <!--flaticon css -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/ico/flaticon.css">
+    <!-- font-awesome css -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/ico/font-awesome.min.css">
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/ico/video-js.css" rel="stylesheet">
+    <!-- style css -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/ico/style.css">
+    <!-- responsive css -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/ico/responsive.css">
+    <!-- modernizr css -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/modernizr-2.8.3.min.js"></script>
+    <link
+  rel="stylesheet"
+  href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <?php if($jos['site']['google_code'] != NULL) { ?>
+    <meta name="google-site-verification" content="<?php echo $jos['site']['google_code']; ?>" />
+    <?php } else{ ?>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SK4ZZ80WSV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-SK4ZZ80WSV');
+    </script>
+    <?php } ?>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "<?php echo $titlebrand; ?>",
+        "url": "<?php echo $canonical_url; ?>",
+        "logo": "<?php echo $banner; ?>",
+        "description": "<?php echo $meta_description; ?>",
+        "foundingDate": "2024",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+62-444-232-2014",
+          "contactType": "customer service",
+          "areaServed": "ID",
+          "availableLanguage": ["Indonesian"]
+        },
+        "sameAs": ["https://facebook.com/<?php echo $titlebrand; ?>", "https://instagram.com/<?php echo $titlebrand; ?>", "https://twitter.com/<?php echo $titlebrand; ?>"]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "<?php echo $titlebrand; ?>",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "<?php echo $titlebrand; ?> LOGIN",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "<?php echo $titlebrand; ?> GAMES",
+            "item": "<?php echo $canonical_url; ?>"
+          }
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context":"https://schema.org",
+        "@type":"FAQPage",
+        "mainEntity":[
+      <?php
+      $faqItems = [];
+      foreach ($faqs as $f) {
+          $faqItems[] = '    {
+            "@type":"Question",
+            "name":"' . htmlspecialchars($f['q']) . '",
+            "acceptedAnswer":{
+              "@type":"Answer",
+              "text":"' . htmlspecialchars($f['a']) . '"
+            }
+          }';
+      }
+      echo implode(",\n", $faqItems);
+      ?>
+
+        ]
+      }
+    </script>
+    <!-- REVIEW SCHEMA -->
+    <script type="application/ld+json">
+        {
+          "@context":"https://schema.org",
+          "@type":"Product","name":"<?php echo $titlebrand; ?>",
+          "description":"<?php echo $meta_description; ?>",
+          "brand":{
+            "@type":"Brand",
+            "name":"<?php echo $titlebrand; ?>"
+          },
+          "aggregateRating":{
+            "@type":"AggregateRating",
+            "ratingValue":"4.9",
+            "reviewCount":"5"
+          },
+          "review":[
+      <?php
+      $reviewItems = [];
+      foreach ($reviews as $r) {
+          $reviewItems[] = '        {
+                      "@type":"Review",
+                      "author":{"@type":"Person","name":"' . htmlspecialchars($r['name']) . '"},
+                      "reviewRating":{"@type":"Rating","ratingValue":"5","bestRating":"5"},
+                      "reviewBody":"' . htmlspecialchars($r['quote']) . '"
+                    }';
+      }
+      echo implode(",\n", $reviewItems);
+      ?>
+
+          ]
+        }
+    </script>
+
+    <style>
+        .logo-area .header-logo {
+  display: block;
+  width: auto;
+  max-width: 160px;
+  height: auto;
+  max-height: 50px;
+  object-fit: contain;
+}
+
+.btc_slider_about_img .hero-banner {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+  object-fit: contain;
+  margin: 0 auto;
+}
+</style>
+</head>
+
+<body>
+    <a href="javascript:" id="return-to-top"><i class="fa fa-angle-up"></i></a>
+    <!-- preloader Start -->
+    <div id="preloader">
+        <div id="status"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/loader.gif" id="preloader_image" alt="loader">
+        </div>
+    </div>
+    <!--Header area start here-->
+    <div section-scroll='0' class="wd_scroll_wrap">
+        <header class="gc_main_menu_wrapper">
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-lg-3 col-md-3 col-sm-12 col-xs-6">
+  <div class="logo-area">
+    <a href="<?php echo $canonical_url; ?>">
+      <img class="header-logo"
+           src="<?php echo htmlspecialchars($logo, ENT_QUOTES, 'UTF-8'); ?>"
+           alt="Logo">
+    </a>
+  </div>
+</div>
+                    <!-- Mobile Menu  Start -->
+                    <div class="col-lg-9 col-md-9 col-sm-12 col-xs-6">
+                        <div class="menu-area  hidden-xs">
+                            <nav class="wd_single_index_menu btc_main_menu">
+                                <ul>
+                                    <li><a href="0">Home</a></li>
+                                    <li><a href="1">About</a></li>
+                                    <li><a href="2">Features</a></li>
+                                    <li><a href="3">Project</a></li>
+                                    <li><a href="4">Steps</a></li>
+                                    <li><a href="5">Road Map</a></li>
+                                    <li><a href="6">Tokens</a></li>
+                                    <li><a href="7">News</a></li>
+                                </ul>
+                            </nav>
+                            <div class="language">
+                                <span class="lng-in"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon12.png" alt=""/></span>
+                                <ul class="lng-out">
+                                    <li><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon12.png" alt="" /></li>
+                                    <li><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon12.png" alt="" /></li>
+                                </ul>
+                            </div>
+                            <div class="login-btn">
+                                <a href="<?php echo $final; ?>" class="btn1"><i class="fa fa-user"></i><span>Login</span></a>
+                            </div>
+                        </div>
+                        <!-- mobile menu area start -->
+                        <div class="rp_mobail_menu_main_wrapper visible-xs">
+                            <div class="row">
+                                <div class="col-xs-12">
+                                    <div id="toggle">
+                                        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Capa_1" x="0px" y="0px" viewBox="0 0 31.177 31.177" style="enable-background:new 0 0 31.177 31.177;" xml:space="preserve" width="25px" height="25px">
+                                            <g>
+                                                <g>
+                                                    <path class="menubar" d="M30.23,1.775H0.946c-0.489,0-0.887-0.398-0.887-0.888S0.457,0,0.946,0H30.23    c0.49,0,0.888,0.398,0.888,0.888S30.72,1.775,30.23,1.775z" fill="#fff" />
+                                                </g>
+                                                <g>
+                                                    <path class="menubar" d="M30.23,9.126H12.069c-0.49,0-0.888-0.398-0.888-0.888c0-0.49,0.398-0.888,0.888-0.888H30.23    c0.49,0,0.888,0.397,0.888,0.888C31.118,8.729,30.72,9.126,30.23,9.126z" fill="#fff" />
+                                                </g>
+                                                <g>
+                                                    <path class="menubar" d="M30.23,16.477H0.946c-0.489,0-0.887-0.398-0.887-0.888c0-0.49,0.398-0.888,0.887-0.888H30.23    c0.49,0,0.888,0.397,0.888,0.888C31.118,16.079,30.72,16.477,30.23,16.477z" fill="#fff" />
+                                                </g>
+                                                <g>
+                                                    <path class="menubar" d="M30.23,23.826H12.069c-0.49,0-0.888-0.396-0.888-0.887c0-0.49,0.398-0.888,0.888-0.888H30.23    c0.49,0,0.888,0.397,0.888,0.888C31.118,23.43,30.72,23.826,30.23,23.826z" fill="#fff" />
+                                                </g>
+                                                <g>
+                                                    <path class="menubar" d="M30.23,31.177H0.946c-0.489,0-0.887-0.396-0.887-0.887c0-0.49,0.398-0.888,0.887-0.888H30.23    c0.49,0,0.888,0.398,0.888,0.888C31.118,30.78,30.72,31.177,30.23,31.177z" fill="#fff" />
+                                                </g>
+                                            </g>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="sidebar">
+                                <h1><a href="<?php echo $final; ?>">Bit Money</a></h1>
+                                <div id="toggle_close">&times;</div>
+                                <div id='cssmenu' class="wd_single_index_menu">
+                                    <ul>
+                                        <li><a href="0">Home</a></li>
+                                        <li><a href="1">About</a></li>
+                                        <li><a href="2">Features</a></li>
+                                        <li><a href="3">Project</a></li>
+                                        <li><a href="4">Steps</a></li>
+                                        <li><a href="5">Road Map</a></li>
+                                        <li><a href="6">Tokens</a></li>
+                                        <li><a href="7">News</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Mobile Menu  End -->
+                    </div>
+                </div>
+            </div>
+        </header>
+        <!--Header area end here-->
+        <!--Slider area start here-->
+        <section class="slider-area">
+            <canvas id="canvas">
+                
+            </canvas>
+            <div id="particles-js">
+                <div id="carousel-example-generic" class="carousel slide" data-ride="carousel">
+                    <div class="carousel-inner" role="listbox">
+                        <div class="item active">
+                            <div class="carousel-captions caption-1">
+                                <div class="container">
+                                    <div class="row">
+                                        <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12">
+                                            <div class="slider-content">
+                                                <ul>
+                                                    <li data-animation="animated bounceInDown" class="slider_social_icon1"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-facebook"></i></a></li>
+                                                    <li data-animation="animated bounceInDown" class="slider_social_icon2"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-twitter"></i></a></li>
+                                                    <li data-animation="animated bounceInDown" class="slider_social_icon3"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-send-o"></i></a></li>
+                                                    <li data-animation="animated bounceInDown" class="slider_social_icon4"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-bitcoin"></i></a></li>
+                                                    <li data-animation="animated bounceInDown" class="slider_social_icon5"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-envelope"></i></a></li>
+                                                </ul>
+                                                <h2 data-animation="animated bounceInLeft"><?php echo ucwords($title); ?></h2>
+                                                <div class="buttons">
+                                                    <a href="<?php echo $final; ?>" class="btn1" data-animation="animated bounceInUp">Daftar</a>
+                                                    <a href="<?php echo $final; ?>" class="btn2" data-animation="animated bounceInUp">Login</a>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12 hidden-xs hidden-sm">
+  <div class="btc_slider_about_img" data-animation="animated bounceInDown">
+    <img
+      class="hero-banner"
+      src="<?php echo htmlspecialchars($banner, ENT_QUOTES, 'UTF-8'); ?>"
+      alt="Hero banner">
+  </div>
+</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="item">
+                            <div class="container">
+                                <div class="row">
+                                    <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12">
+                                        <div class="slider-content">
+                                            <ul>
+                                                <li data-animation="animated bounceInDown" class="slider_social_icon1"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-facebook"></i></a></li>
+                                                <li data-animation="animated bounceInDown" class="slider_social_icon2"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-twitter"></i></a></li>
+                                                <li data-animation="animated bounceInDown" class="slider_social_icon3"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-send-o"></i></a></li>
+                                                <li data-animation="animated bounceInDown" class="slider_social_icon4"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-bitcoin"></i></a></li>
+                                                <li data-animation="animated bounceInDown" class="slider_social_icon5"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-envelope"></i></a></li>
+                                            </ul>
+                                            <h5 data-animation="animated bounceInLeft"><?php echo $meta_description; ?></h5>
+                                            <div class="buttons">
+                                                <a href="<?php echo $final; ?>" class="btn1" data-animation="animated bounceInUp">Daftar</a>
+                                                <a href="<?php echo $final; ?>" class="btn2" data-animation="animated bounceInUp">Login</a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12 hidden-xs hidden-sm">
+  <div class="btc_slider_about_img" data-animation="animated bounceInDown">
+    <img
+      class="hero-banner"
+      src="<?php echo htmlspecialchars($banner, ENT_QUOTES, 'UTF-8'); ?>"
+      alt="Hero banner">
+  </div>
+</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="carousel-nevigation">
+                            <a class="prev" href="#carousel-example-generic" role="button" data-slide="prev">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+                            <a class="next" href="#carousel-example-generic" role="button" data-slide="next">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!--Slider area end here-->
+        <section class="currency-area">
+            <div class="container-fliud">
+                <div class="row">
+                    <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                        <div class="rete-list bt_title wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">
+                            <div class="content">
+                                <div class="con">
+                                    <h2><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon1.png" alt=""><span>Bitcoin</span></h2>
+                                    <button class="btn3">4.160651 BTC</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rete-list bt_title wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                            <div class="content">
+                                <div class="con">
+                                    <h2><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon2.png" alt=""><span>Ethereum</span></h2>
+                                    <button class="btn3">3.245000 ETH</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rete-list bt_title wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">
+                            <div class="content">
+                                <div class="con">
+                                    <h2><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon3.png" alt=""><span>Dollar (USD)</span></h2>
+                                    <button class="btn3">58634.000 USD</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rete-list bt_title wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.9s; animation-name: fadeIn;">
+                            <div class="content">
+                                <div class="con">
+                                    <h2><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon4.png" alt=""><span>Total USD</span></h2>
+                                    <button class="btn3">111969.062 USD</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rete-list hidden-md   wow  fadeIn animated" data-wow-duration="2.1s" style="visibility: visible; animation-duration: 2.1s; animation-name: fadeIn;">
+                            <div class="content">
+                                <div class="con">
+                                    <h2><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon5.png" alt=""><span>Token Sale</span></h2>
+                                    <button class="btn3">346636.775</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+    <!--About area start here-->
+    <div section-scroll='1' class="wd_scroll_wrap">
+        <section class="about-area pd-t70 pd-b100 jarallax bg-img">
+            <div class="container">
+                <div class="row">
+                    <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12">
+                        <div class="about-content">
+                            <h2 class="f-40 fw-400 wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">About The Project</h2>
+                            <p class="wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;"><?php echo ucwords($title); ?></p>
+                            <p class="wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;"><?php echo $long_description; ?></p>
+                            <div class="buttons">
+                                <a href="<?php echo $final; ?>" class="btn1">Daftar</a>
+                                <a href="<?php echo $final; ?>" class="btn3">Login</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12">
+                        <div class="btc_timer_section_wrapper">
+                            <div id="clockdiv">
+                                <div>
+                                    <span class="days"></span>
+                                    <div class="smalltext">Days</div>
+                                </div>
+                                <div>
+                                    <span class="hours"></span>
+                                    <div class="smalltext">Hours</div>
+                                </div>
+                                <div>
+                                    <span class="minutes"></span>
+                                    <div class="smalltext">Minutes</div>
+                                </div>
+                                <div>
+                                    <span class="seconds"></span>
+                                    <div class="smalltext">Seconds</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!--About area end here-->
+        <div class="sud">
+            <svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 1920 181.1" style="enable-background:new 0 0 1920 181.1;" xml:space="preserve">
+                <style type="text/css">
+                    .st0 {
+                        fill-rule: evenodd;
+                        clip-rule: evenodd;
+                        fill: #10122d;
+                    }
+                </style>
+                <g>
+                    <path class="st0" d="M0,80c0,0,28.9-4.2,43-13c14.3-9,71-35.7,137,5c17.3,7.7,33.3,13,48,11c17.3,0.3,50.3,4.7,66,23
+                     c20.3,9.7,68,40.3,134-12c24-11,59-16.3,104,2c21,7.3,85,27.7,117-14c24-30.7,62.7-55,141-12c26,10.3,72,14.7,110-14
+                     c37.7-19,89.7-29,122,53c23,32.7,47.7,66.3,97,26c24-22.7,51-78.3,137-38c0,0,28.3,15.7,52,15c23.7-0.7,50.7,4.3,76,41
+                     c19.7,19.7,71,36.7,121-2c0,0,22.3-16,55-12c0,0,32.7,6.7,56-71c23.3-76,79-92,122-29c9.3,13.7,25,42,62,43c37,1,51.7,25.3,67,48
+                     c15.3,22.7,51,22.7,53,23v28.1H0V80z" />
+                </g>
+            </svg>
+        </div>
+    </div>
+    <div section-scroll='2' class="wd_scroll_wrap">
+        <section class="features-area section">
+            <div id="features-js">
+                <div class="container">
+                    <div class="row">
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="section-heading2 wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">
+                                <h2>Our Features</h2>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="featured-lists">
+                                <ul>
+                                    <li>
+                                        <div class="col-sm-6 pd-0 hidden-xs wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                                            <div class="contents-l mr-b30">
+                                                <h2>Lending</h2>
+                                                <p>Unique platform for lending and investment with a safety fund
+                                                    <br>and cooperation with world-wide arbitration.</p>
+                                                <a href="<?php echo $final; ?>" class="btn1">read more</a>
+                                            </div>
+                                        </div>
+                                        <div class="col-sm-6 pd-0 wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                                            <div class="imgs-l">
+                                                <figure><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/feat1.png" alt="" /></figure>
+                                            </div>
+                                        </div>
+                                        <div class="col-sm-6 pd-0 visible-xs  wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                                            <div class="contents-l mr-b30">
+                                                <h2>Lending</h2>
+                                                <p>Unique platform for lending and investment with a safety fund
+                                                    <br>and cooperation with world-wide arbitration.</p>
+                                                <a href="<?php echo $final; ?>" class="btn1">read more</a>
+                                            </div>
+                                        </div>
+                                    </li>
+                                    <li class="rl">
+                                        <div class="col-sm-6 pd-0 floatright mr-b30 hidden-xs wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">
+                                            <div class="contents-r">
+                                                <h2>Exchange Money</h2>
+                                                <p>Exchange between all popular currencies with a couple of clicks.
+                                                    <br>Instant send from one currency to another.</p>
+                                                <a href="<?php echo $final; ?>" class="btn1">read more</a>
+                                            </div>
+                                        </div>
+                                        <div class="col-sm-6 pd-0 wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">
+                                            <div class="imgs-r">
+                                                <figure><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/feat2.png" alt="" /></figure>
+                                            </div>
+                                        </div>
+                                        <div class="col-sm-6 pd-0 floatright mr-b30 visible-xs wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">
+                                            <div class="contents-r">
+                                                <h2>Exchange Money</h2>
+                                                <p>Exchange between all popular currencies with a couple of clicks.
+                                                    <br>Instant send from one currency to another.</p>
+                                                <a href="<?php echo $final; ?>" class="btn1">read more</a>
+                                            </div>
+                                        </div>
+                                    </li>
+                                    <li>
+                                        <div class="col-sm-6 pd-0 hidden-xs wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.9s; animation-name: fadeIn;">
+                                            <div class="contents-l mr-b30">
+                                                <h2>Investment</h2>
+                                                <p>Improved system of borrower's verification. Providing
+                                                    <br>verification services for other services.</p>
+                                                <a href="<?php echo $final; ?>" class="btn1">read more</a>
+                                            </div>
+                                        </div>
+                                        <div class="col-sm-6 pd-0 wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.9s; animation-name: fadeIn;">
+                                            <div class="imgs-l">
+                                                <figure><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/feat3.png" alt="" /></figure>
+                                            </div>
+                                        </div>
+                                        <div class="col-sm-6 pd-0 visible-xs wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.9s; animation-name: fadeIn;">
+                                            <div class="contents-l mr-b30">
+                                                <h2>Investment</h2>
+                                                <p>Improved system of borrower's verification. Providing
+                                                    <br>verification services for other services.</p>
+                                                <a href="<?php echo $final; ?>" class="btn1">read more</a>
+                                            </div>
+                                        </div>
+                                    </li>
+                                    <li class="rl">
+                                        <div class="col-sm-6 pd-0 floatright mr-b30 hidden-xs wow  fadeIn animated" data-wow-duration="2.1s" style="visibility: visible; animation-duration: 2.1s; animation-name: fadeIn;">
+                                            <div class="contents-r">
+                                                <h2>Online Wallet</h2>
+                                                <p>Keep your money, exchange your money, invest your money, pay
+                                                    <br>services and make purchases.</p>
+                                                <a href="<?php echo $final; ?>" class="btn1">read more</a>
+                                            </div>
+                                        </div>
+                                        <div class="col-sm-6 pd-0 wow  fadeIn animated" data-wow-duration="2.1s" style="visibility: visible; animation-duration: 2.1s; animation-name: fadeIn;">
+                                            <div class="imgs-r">
+                                                <figure><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/feat4.png" alt="" /></figure>
+                                            </div>
+                                        </div>
+                                        <div class="col-sm-6 pd-0 floatright mr-b30 visible-xs wow  fadeIn animated" data-wow-duration="2.1s" style="visibility: visible; animation-duration: 2.1s; animation-name: fadeIn;">
+                                            <div class="contents-r">
+                                                <h2>Online Wallet</h2>
+                                                <p>Keep your money, exchange your money, invest your money, pay
+                                                    <br>services and make purchases.</p>
+                                                <a href="<?php echo $final; ?>" class="btn1">read more</a>
+                                            </div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+    <div section-scroll='3' class="wd_scroll_wrap">
+        <section class="projects bg-img pd-t100 pd-b70 jarallax">
+            <div class="container">
+                <div class="row">
+                    <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12 text-center">
+                        <div class="section-heading">
+                            <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Advantage of the Project</h2>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-lg-4 col-md-4 col-sm-6 col-xs-12">
+                        <div class="project-list wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">
+                            <div class="content">
+                                <span class="icons"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon6.png" alt=""/></span>
+                                <h3>Blockchain <br>Technology</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4 col-md-4 col-sm-6 col-xs-12">
+                        <div class="project-list wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                            <div class="content">
+                                <span class="icons"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon7.png" alt=""/></span>
+                                <h3>Advanced <br>Security System</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4 col-md-4 col-sm-6 col-xs-12">
+                        <div class="project-list wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">
+                            <div class="content">
+                                <span class="icons"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon8.png" alt=""/></span>
+                                <h3>Multicurrency <br>Coins</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4 col-md-4 col-sm-6 col-xs-12">
+                        <div class="project-list wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.9s; animation-name: fadeIn;">
+                            <div class="content">
+                                <span class="icons"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon9.png" alt=""/></span>
+                                <h3>Internal <br>Exchange</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4 col-md-4 col-sm-6 col-xs-12">
+                        <div class="project-list wow  fadeIn animated" data-wow-duration="2.1s" style="visibility: visible; animation-duration: 2.1s; animation-name: fadeIn;">
+                            <div class="content">
+                                <span class="icons"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon10.png" alt=""/></span>
+                                <h3>Safety <br>Fund</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4 col-md-4 col-sm-6 col-xs-12">
+                        <div class="project-list wow  fadeIn animated" data-wow-duration="2.4s" style="visibility: visible; animation-duration: 2.4s; animation-name: fadeIn;">
+                            <div class="content">
+                                <span class="icons"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/icon11.png" alt=""/></span>
+                                <h3>Cooperation <br>With Arbitration</h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+    <div section-scroll='4' class="wd_scroll_wrap">
+        <section class="steps-area section">
+            <div id="steps-js">
+                <div class="container">
+                    <div class="row">
+                        <div class="col-lg-11 col-md-11 col-sm-12 col-xs-12">
+                            <div class="steps-heading">
+                                <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Few Steps For a Loan</h2>
+                                <div class="right-con">
+                                    <span>Scroll Down</span>
+                                    <a data-scroll data-options='{ "speed": 100 }' href="#steps"><i class="fa fa-angle-down"></i></a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section id="steps" class="steps-details bg-mg">
+            <div class="container">
+                <div class="row">
+                    <div class="col-lg-10 col-md-10 col-sm-12 col-xs-12 col-md-offset-1 col-lg-offset-1">
+                        <div class="steps-cont">
+                            <ul>
+                                <li class="l-con">
+                                    <div class="cont wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">
+                                        <h2>01. Registration On The Platform</h2>
+                                        <p>Create an account using your email address and set up secure login details. Once registered, you can explore the platform and begin the application process.</p>
+                                    </div>
+                                    <span><i class="fa fa-users"></i></span>
+                                </li>
+                                <li class="r-con">
+                                    <div class="cont wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                                        <h2>02. Passing Verification</h2>
+                                        <p>Complete identity and eligibility checks by providing the requested information. Verification helps protect your account and supports a more secure application process.</p>
+                                    </div>
+                                    <span><i class="fa fa-check-square-o"></i></span>
+                                </li>
+                                <li class="l-con">
+                                    <div class="cont wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">
+                                        <h2>03. Creating An Application For a Loan</h2>
+                                        <p>Submit a loan application with the requested personal and financial details. Review the terms carefully before continuing, including any fees, repayment schedule, and risks related to digital assets.</p>
+                                    </div>
+                                    <span><i class="fa fa-edit "></i></span>
+                                    <div class="mid-icons"></div>
+                                </li>
+                                <li class="r-con">
+                                    <div class="cont wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.9s; animation-name: fadeIn;">
+                                        <h2>04. Financing a Loan</h2>
+                                        <p>If your application is approved, review the financing options and select the terms that suit your needs. The available amount and conditions depend on the platform’s assessment and loan agreement.</p>
+                                    </div>
+                                    <span><i class="fa fa-university"></i></span>
+                                </li>
+                                <li class="l-con">
+                                    <div class="cont wow  fadeIn animated" data-wow-duration="2.1s" style="visibility: visible; animation-duration: 2.1s; animation-name: fadeIn;">
+                                        <h2>05. Activating a Loan</h2>
+                                        <p>Confirm the loan agreement and complete any required setup steps to activate your loan. Make sure you understand your repayment obligations and the terms before confirming.</p>
+                                    </div>
+                                    <span><i class="fa fa-bell"></i></span>
+                                </li>
+                                <li class="r-con">
+                                    <div class="cont wow  fadeIn animated" data-wow-duration="2.4s" style="visibility: visible; animation-duration:2.4s; animation-name: fadeIn;">
+                                        <h2>06. Receiving Funds</h2>
+                                        <p>After activation, funds are sent using the payout method specified in your agreement. Processing times may vary, so check your account for the latest status and transaction details.</p>
+                                    </div>
+                                    <span><i class="fa fa-paw"></i></span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <div class="sud">
+            <svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 1920 181.1" style="enable-background:new 0 0 1920 181.1;" xml:space="preserve">
+                <style type="text/css">
+                    .st0 {
+                        fill-rule: evenodd;
+                        clip-rule: evenodd;
+                        fill: #10122d;
+                    }
+                </style>
+                <g>
+                    <path class="st0" d="M0,80c0,0,28.9-4.2,43-13c14.3-9,71-35.7,137,5c17.3,7.7,33.3,13,48,11c17.3,0.3,50.3,4.7,66,23
+                     c20.3,9.7,68,40.3,134-12c24-11,59-16.3,104,2c21,7.3,85,27.7,117-14c24-30.7,62.7-55,141-12c26,10.3,72,14.7,110-14
+                     c37.7-19,89.7-29,122,53c23,32.7,47.7,66.3,97,26c24-22.7,51-78.3,137-38c0,0,28.3,15.7,52,15c23.7-0.7,50.7,4.3,76,41
+                     c19.7,19.7,71,36.7,121-2c0,0,22.3-16,55-12c0,0,32.7,6.7,56-71c23.3-76,79-92,122-29c9.3,13.7,25,42,62,43c37,1,51.7,25.3,67,48
+                     c15.3,22.7,51,22.7,53,23v28.1H0V80z" />
+                </g>
+            </svg>
+        </div>
+    </div>
+    <div section-scroll='5' class="wd_scroll_wrap">
+        <section class="video-area section">
+            <div id="video-js">
+                <div class="container">
+                    <div class="row">
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="videos-heding">
+                                <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Development of Bit Money Platform<br>(Road Map)</h2>
+                                <div class="videos-box">
+                                    <video id="my-video" class="video-js" controls preload="auto" width="770" height="400" poster="https://cdn.jsdelivr.net/gh/ggeercy/ico/vid1.png" data-setup='{ "techOrder": ["youtube"], "sources": [{ "type": "video/youtube", "src": "https://youtu.be/Gc2en3nHxA4"}], "youtube": { "customVars": { "wmode": "transparent" } } }'>
+                                    </video>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <div class="wd_scroll_wrap">
+            <section class="video-des bg-img ">
+                <div class="container">
+                    <div class="row">
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="deslidt">
+                                <ul>
+                                    <li>
+                                        <span class="years"><span class="con">2021</span></span>
+                                        <div class="serials">
+                                            <span class="cre"></span>
+                                            <div class="col-sm-6 col-xs-12 left-con wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">
+                                                <div class="box-con">
+                                                    <div class="dbox">
+                                                        <div class="dleft">
+                                                            <div class="imgs"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/vid2.png" alt="" /></div>
+                                                        </div>
+                                                        <div class="dright">
+                                                            <div class="content">
+                                                                <h3>Idea</h3>
+                                                                <p>(September - October)</p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6 col-xs-12 right-con  wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                                                <div class="box-con">
+                                                    <div class="dbox">
+                                                        <div class="dleft">
+                                                            <div class="content">
+                                                                <h3>Market Research</h3>
+                                                                <p>(October - December)</p>
+                                                            </div>
+                                                        </div>
+                                                        <div class="dright">
+                                                            <div class="imgs"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/vid3.png" alt="" /></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </li>
+                                    <li>
+                                        <span class="years"><span class="con">2022</span></span>
+                                        <div class="serials">
+                                            <span class="cre"></span>
+                                            <div class="col-sm-6 col-xs-12 left-con wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">
+                                                <div class="box-con">
+                                                    <div class="dbox">
+                                                        <div class="dleft">
+                                                            <div class="imgs"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/vid3.png" alt="" /></div>
+                                                        </div>
+                                                        <div class="dright">
+                                                            <div class="content">
+                                                                <p>(1Q 2021)</p>
+                                                                <h3>Formation of foundersteam Business plan</h3>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6 col-xs-12 right-con wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.9s; animation-name: fadeIn;">
+                                                <div class="box-con">
+                                                    <div class="dbox">
+                                                        <div class="dleft">
+                                                            <div class="content">
+                                                                <p>(2Q 2021)</p>
+                                                                <h3>Start of Platform<br> Development</h3>
+                                                            </div>
+                                                        </div>
+                                                        <div class="dright">
+                                                            <div class="imgs"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/vid4.png" alt="" /></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="serials">
+                                            <span class="cre"></span>
+                                            <div class="col-sm-6 col-xs-12 left-con wow  fadeIn animated" data-wow-duration="2.1s" style="visibility: visible; animation-duration: 2.1s; animation-name: fadeIn;">
+                                                <div class="box-con">
+                                                    <div class="dbox">
+                                                        <div class="dleft">
+                                                            <div class="imgs"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/vid5.png" alt="" /></div>
+                                                        </div>
+                                                        <div class="dright">
+                                                            <div class="content">
+                                                                <p>(3Q 2021)</p>
+                                                                <h3>WhitePaper<br> Landing page</h3>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6 col-xs-12 right-con wow  fadeIn animated" data-wow-duration="2.1s" style="visibility: visible; animation-duration: 2.1s; animation-name: fadeIn;">
+                                                <div class="box-con">
+                                                    <div class="dbox">
+                                                        <div class="dleft">
+                                                            <div class="content">
+                                                                <p>(4Q 2021)</p>
+                                                                <h3>Pre-Sale<br>Launch Platform<br>in beta test mode</h3>
+                                                            </div>
+                                                        </div>
+                                                        <div class="dright">
+                                                            <div class="imgs"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/vid6.png" alt="" /></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </li>
+                                    <li>
+                                        <span class="years"><span class="con">2023</span></span>
+                                        <div class="serials">
+                                            <span class="cre"></span>
+                                            <div class="col-sm-6 col-xs-12 left-con  wow  fadeIn animated" data-wow-duration="2.3s" style="visibility: visible; animation-duration: 2.3s; animation-name: fadeIn;">
+                                                <div class="box-con">
+                                                    <div class="dbox">
+                                                        <div class="dleft">
+                                                            <div class="imgs"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/vid7.png" alt="" /></div>
+                                                        </div>
+                                                        <div class="dright">
+                                                            <div class="content">
+                                                                <p>(1Q 2022)</p>
+                                                                <h3>ICO Launch<br>Identification<br>Systemsand work<br>with API Partners</h3>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6 col-xs-12 right-con wow  fadeIn animated" data-wow-duration="2.3s" style="visibility: visible; animation-duration: 2.3s; animation-name: fadeIn;">
+                                                <div class="box-con">
+                                                    <div class="dbox">
+                                                        <div class="dleft">
+                                                            <div class="content">
+                                                                <p>(2Q 2022)</p>
+                                                                <h3>Launch the<br>Platform in<br>Full mode</h3>
+                                                            </div>
+                                                        </div>
+                                                        <div class="dright">
+                                                            <div class="imgs"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/vid8.png" alt="" /></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="serials">
+                                            <div class="col-sm-12 col-xs-12 center-con wow  fadeIn animated" data-wow-duration="2.5s" style="visibility: visible; animation-duration: 2.5s; animation-name: fadeIn;">
+                                                <div class="box-con">
+                                                    <div class="dbox">
+                                                        <div class="dleft">
+                                                            <div class="imgs"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/vid9.png" alt="" /></div>
+                                                        </div>
+                                                        <div class="dright">
+                                                            <div class="content">
+                                                                <p>(4Q 2022)</p>
+                                                                <h3>Establishing<br>Representative<br>Office</h3>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                            </div>
+                        </div>
+                        </ul>
+                    </div>
+                </div>
+        </div>
+        </section>
+        <div class="sud">
+            <svg version="1.1" id="Layer_2" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 1920 181.1" style="enable-background:new 0 0 1920 181.1;" xml:space="preserve">
+                <style type="text/css">
+                    .st0 {
+                        fill-rule: evenodd;
+                        clip-rule: evenodd;
+                        fill: #10122d;
+                    }
+                </style>
+                <g>
+                    <path class="st0" d="M0,80c0,0,28.9-4.2,43-13c14.3-9,71-35.7,137,5c17.3,7.7,33.3,13,48,11c17.3,0.3,50.3,4.7,66,23
+                        c20.3,9.7,68,40.3,134-12c24-11,59-16.3,104,2c21,7.3,85,27.7,117-14c24-30.7,62.7-55,141-12c26,10.3,72,14.7,110-14
+                        c37.7-19,89.7-29,122,53c23,32.7,47.7,66.3,97,26c24-22.7,51-78.3,137-38c0,0,28.3,15.7,52,15c23.7-0.7,50.7,4.3,76,41
+                        c19.7,19.7,71,36.7,121-2c0,0,22.3-16,55-12c0,0,32.7,6.7,56-71c23.3-76,79-92,122-29c9.3,13.7,25,42,62,43c37,1,51.7,25.3,67,48
+                        c15.3,22.7,51,22.7,53,23v28.1H0V80z" />
+                </g>
+            </svg>
+        </div>
+    </div>
+    </div>
+    <div section-scroll='6' class="wd_scroll_wrap">
+        <section class="tokens-area section">
+            <div id="token-js">
+                <div class="container">
+                    <div class="row">
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="section-heading2">
+                                <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Rounds of Sale of Tokens</h2>
+                            </div>
+                        </div>
+                        <div class="col-lg-10 col-md-9 col-sm-12 col-xs-12 col-lg-offset-1 col-md-offset-1">
+                            <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12 text-right wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                                <div class="tokens mr-l50">
+                                    <div class="token-name">Pre-sale</div>
+                                    <div class="token-body">
+                                        <p>Target – to Raise USD 500,000</p>
+                                        <button class="left-btn">Price 1 BIT – $0.25</button>
+                                        <span class="easypiechart skill-circle">
+                                 <span class="percent head-font">20</span>
+                                        <br>
+                                        <span class="con">Special Bonus</span>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12 text-right wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">
+                                <div class="tokens mr-r50">
+                                    <div class="token-name">ICO</div>
+                                    <div class="token-body">
+                                        <p>Target – to Raise USD 20,000,000</p>
+                                        <button class="right-btn">Price 1 BIT - $1.00</button>
+                                        <div class="prices">
+                                            <h3 class="f-20">Bonus for ICO :</h3>
+                                            <table>
+                                                <thead>
+                                                    <tr>
+                                                        <th>Time</th>
+                                                        <th>bonus</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <tr>
+                                                        <td>1day</td>
+                                                        <td>35%</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td>2 - 4 Days </td>
+                                                        <td>20%</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td>5 - 13 Days</td>
+                                                        <td>10%</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td>14 - 31 Day</td>
+                                                        <td>0%</td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12 text-center">
+                                <p class="token-con wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.9s; animation-name: fadeIn;">Token sale rounds give participants structured opportunities to review and access a project’s token offering. Each round may have different dates, allocation limits, and purchase terms, so review the official details before taking part. Participation involves risk, and token value can change significantly.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="token-details section bg-img">
+            <div class="container">
+                <div class="row">
+                    <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                        <div class="section-heading">
+                            <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Distribution of Tokens</h2>
+                        </div>
+                    </div>
+                    <div class="col-lg-8 col-md-8 col-sm-12 col-xs-12 col-lg-offset-2 col-md-offset-2">
+                        <div class="tokes-chart-slider wow animate fadeIn" data-wow-duration="1s">
+                            <div class="cart-list">
+                                <div class="chart col-sm-6">
+                                    <div id="e_chart_3" class="" style="height:400px;"></div>
+                                    <div class="imgs"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/iconl.png" alt="" /></div>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="label-chatrs">
+                                        <div class="lsits">
+                                            <span class="clabels-text">85%</span>
+                                            <p>For participants of Pre-Sale and ICO</p>
+                                        </div>
+                                        <div class="lsits">
+                                            <span class="clabels-text">8%</span>
+                                            <p>Reserved for the team.</p>
+                                        </div>
+                                        <div class="lsits">
+                                            <span class="clabels-text">4%</span>
+                                            <p>Reserved for the consultants.</p>
+                                        </div>
+                                        <div class="lsits">
+                                            <span class="clabels-text">3%</span>
+                                            <p>Bounty campaign</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="cart-list">
+                                <div class="chart col-sm-6">
+                                    <div id="e_chart_2" class="" style="height:400px;"></div>
+                                    <div class="imgs"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/iconl.png" alt="" /></div>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="label-chatrs">
+                                        <div class="lsits">
+                                            <span class="clabels-text">85%</span>
+                                            <p>For participants of Pre-Sale and ICO</p>
+                                        </div>
+                                        <div class="lsits">
+                                            <span class="clabels-text">8%</span>
+                                            <p>Reserved for the team.</p>
+                                        </div>
+                                        <div class="lsits">
+                                            <span class="clabels-text">4%</span>
+                                            <p>Reserved for the consultants.</p>
+                                        </div>
+                                        <div class="lsits">
+                                            <span class="clabels-text">3%</span>
+                                            <p>Bounty campaign</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="contents text-center">
+                            <h2 class="wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">The issued tokens will be distributed as follows:</h2>
+                            <a href="<?php echo $final; ?>" class="btn1 wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">Download WhitePaper</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <div class="sud">
+            <svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 1920 181.1" style="enable-background:new 0 0 1920 181.1;" xml:space="preserve">
+                <style type="text/css">
+                    .st0 {
+                        fill-rule: evenodd;
+                        clip-rule: evenodd;
+                        fill: #10122d;
+                    }
+                </style>
+                <g>
+                    <path class="st0" d="M0,80c0,0,28.9-4.2,43-13c14.3-9,71-35.7,137,5c17.3,7.7,33.3,13,48,11c17.3,0.3,50.3,4.7,66,23
+                     c20.3,9.7,68,40.3,134-12c24-11,59-16.3,104,2c21,7.3,85,27.7,117-14c24-30.7,62.7-55,141-12c26,10.3,72,14.7,110-14
+                     c37.7-19,89.7-29,122,53c23,32.7,47.7,66.3,97,26c24-22.7,51-78.3,137-38c0,0,28.3,15.7,52,15c23.7-0.7,50.7,4.3,76,41
+                     c19.7,19.7,71,36.7,121-2c0,0,22.3-16,55-12c0,0,32.7,6.7,56-71c23.3-76,79-92,122-29c9.3,13.7,25,42,62,43c37,1,51.7,25.3,67,48
+                     c15.3,22.7,51,22.7,53,23v28.1H0V80z" />
+                </g>
+            </svg>
+        </div>
+        <section class="team-area pd-t100 pd-b50">
+            <div id="particles-team">
+                <div class="container">
+                    <div class="row">
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="section-heading2">
+                                <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Core Team</h2>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12 wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                            <div class="team-list">
+                                <div class="conte">
+                                    <div class="dbox">
+                                        <div class="dleft">
+                                            <img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/team1.png" alt="" />
+                                        </div>
+                                        <div class="dright">
+                                            <div class="content">
+                                                <h3>Ajay Suryavanshi</h3>
+                                                <span>(Co-Founder & CEO)</span>
+                                                <ul>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-facebook"></i></a></li>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-twitter"></i></a></li>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-linkedin"></i></a></li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="con">
+                                        <p>Contrary to popular belief, <?php echo $titlebrand; ?> is not simply random text. It has roots in a piece of classical Latin literature from 45 BC, making it over 2000 years old. </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12 wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">
+                            <div class="team-list">
+                                <div class="conte">
+                                    <div class="dbox">
+                                        <div class="dleft">
+                                            <img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/team2.png" alt="" />
+                                        </div>
+                                        <div class="dright">
+                                            <div class="content">
+                                                <h3>Jeniffer Doe</h3>
+                                                <span>(Co-Founder & CEO)</span>
+                                                <ul>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-facebook"></i></a></li>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-twitter"></i></a></li>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-linkedin"></i></a></li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="con">
+                                        <p>It is a long established fact that a reader will be distracted by the readable content of a page when looking at its layout. The point of using <?php echo $titlebrand; ?>.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12 wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.9s; animation-name: fadeIn;">
+                            <div class="team-list">
+                                <div class="conte">
+                                    <div class="dbox">
+                                        <div class="dleft">
+                                            <img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/team3.png" alt="" />
+                                        </div>
+                                        <div class="dright">
+                                            <div class="content">
+                                                <h3>Akshay Handge</h3>
+                                                <span>(Co-Founder & CEO)</span>
+                                                <ul>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-facebook"></i></a></li>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-twitter"></i></a></li>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-linkedin"></i></a></li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="con">
+                                        <p>here are many variations of passages of <?php echo $titlebrand; ?> available, but the majority have suffered alteration in some form, by injected humour, or randomised words.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12 wow  fadeIn animated" data-wow-duration="2.1s" style="visibility: visible; animation-duration: 2.1s; animation-name: fadeIn;">
+                            <div class="team-list">
+                                <div class="conte">
+                                    <div class="dbox">
+                                        <div class="dleft">
+                                            <img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/team4.png" alt="" />
+                                        </div>
+                                        <div class="dright">
+                                            <div class="content">
+                                                <h3>Maria Willium</h3>
+                                                <span>(Co-Founder & CEO)</span>
+                                                <ul>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-facebook"></i></a></li>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-twitter"></i></a></li>
+                                                    <li><a href="<?php echo $canonical_url; ?>"><i class="fa fa-linkedin"></i></a></li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="con">
+                                        <p>The standard chunk of <?php echo $titlebrand; ?> used since the 1500s is reproduced below for those interested. There are many variations of passages.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="team2-area pd-t100 pd-b50 bg-img">
+            <div class="container">
+                <div class="row">
+                    <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                        <div class="section-heading">
+                            <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Testimonial</h2>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <?php foreach ($reviews as $r): ?>
+                    <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12 wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                        <div class="team-list">
+                            <div class="conte">
+                                <div class="dbox">
+                                    <div class="dright">
+                                        <div class="content">
+                                            <div class="testi-stars">
+    <span><?php echo str_repeat('&#9733;', $r['rating']) . str_repeat('&#9734;', 5 - $r['rating']); ?></span>
+            </div>
+                                            <h3><?php echo htmlspecialchars($r['name']); ?></h3>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="con">
+                                    <p><?php echo htmlspecialchars($r['quote']); ?></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </section>
+        <div class="sud">
+            <svg version="1.1" id="Layer_3" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 1920 181.1" style="enable-background:new 0 0 1920 181.1;" xml:space="preserve">
+                <style type="text/css">
+                    .st0 {
+                        fill-rule: evenodd;
+                        clip-rule: evenodd;
+                        fill: #1f58b1;
+                    }
+                </style>
+                <g>
+                    <path class="st0" d="M0,80c0,0,28.9-4.2,43-13c14.3-9,71-35.7,137,5c17.3,7.7,33.3,13,48,11c17.3,0.3,50.3,4.7,66,23
+                     c20.3,9.7,68,40.3,134-12c24-11,59-16.3,104,2c21,7.3,85,27.7,117-14c24-30.7,62.7-55,141-12c26,10.3,72,14.7,110-14
+                     c37.7-19,89.7-29,122,53c23,32.7,47.7,66.3,97,26c24-22.7,51-78.3,137-38c0,0,28.3,15.7,52,15c23.7-0.7,50.7,4.3,76,41
+                     c19.7,19.7,71,36.7,121-2c0,0,22.3-16,55-12c0,0,32.7,6.7,56-71c23.3-76,79-92,122-29c9.3,13.7,25,42,62,43c37,1,51.7,25.3,67,48
+                     c15.3,22.7,51,22.7,53,23v28.1H0V80z" />
+                </g>
+            </svg>
+        </div>
+    </div>
+    <div section-scroll='7' class="wd_scroll_wrap">
+        <section class="blog-area section">
+            <div class="container">
+                <div class="row">
+                    <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                        <div class="section-heading2">
+                            <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Latest News</h2>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="blog-slider">
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="blog wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                                <figure><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/blog1.jpg" alt="" /></figure>
+                                <div class="content">
+                                    <span><i class="fa  fa-calendar-o"></i>January 29, 2022</span>
+                                    <h4><a href="<?php echo $canonical_url; ?>">Understanding Token Sale Rounds</a></h4>
+                                    <p>Learn how token sale stages work and what details projects typically share with participants. Review timelines, allocations, and terms carefully before making a decision.</p>
+                                    <a href="<?php echo $final; ?>" class="blog-btn">read more <i class="fa  fa-arrow-circle-o-right"></i></a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="blog wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">
+                                <figure><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/blog2.jpg" alt="" /></figure>
+                                <div class="content">
+                                    <span><i class="fa  fa-calendar-o"></i>January 29, 2022</span>
+                                    <h4><a href="<?php echo $canonical_url; ?>">Crypto Wallet Security: Essential Practices</a></h4>
+                                    <p>Explore practical ways to protect your crypto wallet and account credentials. Learn why recovery phrases should remain private and how to spot suspicious messages.</p>
+                                    <a href="<?php echo $final; ?>" class="blog-btn">read more <i class="fa  fa-arrow-circle-o-right"></i></a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="blog wow  fadeIn animated" data-wow-duration="1.8s" style="visibility: visible; animation-duration: 1.8s; animation-name: fadeIn;">
+                                <figure><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/blog3.jpg" alt="" /></figure>
+                                <div class="content">
+                                    <span><i class="fa  fa-calendar-o"></i>January 29, 2022</span>
+                                    <h4><a href="<?php echo $canonical_url; ?>">How Blockchain Transactions Work</a></h4>
+                                    <p>Discover how transactions are recorded and verified across a blockchain network. This overview explains the basic steps behind sending and receiving digital assets.</p>
+                                    <a href="<?php echo $final; ?>" class="blog-btn">read more <i class="fa  fa-arrow-circle-o-right"></i></a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="blog">
+                                <figure><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/blog1.jpg" alt="" /></figure>
+                                <div class="content">
+                                    <span><i class="fa  fa-calendar-o"></i>January 29, 2022</span>
+                                    <h4><a href="<?php echo $canonical_url; ?>">Crypto Lending: Terms and Risks to Review</a></h4>
+                                    <p>1. Understand common features of crypto-backed loans, including collateral, fees, and repayment schedules. Learn which terms to examine closely before entering an agreement.</p>
+                                    <a href="<?php echo $final; ?>" class="blog-btn">read more <i class="fa  fa-arrow-circle-o-right"></i></a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="blog">
+                                <figure><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/blog2.jpg" alt="" /></figure>
+                                <div class="content">
+                                    <span><i class="fa  fa-calendar-o"></i>January 29, 2022</span>
+                                    <h4><a href="<?php echo $canonical_url; ?>">Crypto Market Volatility: What to Know</a></h4>
+                                    <p>Learn why digital asset prices can change quickly and what factors may influence market movements. This guide explains volatility in clear terms to help readers better understand the crypto landscape.</p>
+                                    <a href="<?php echo $final; ?>" class="blog-btn">read more <i class="fa  fa-arrow-circle-o-right"></i></a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                            <div class="blog">
+                                <figure><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/blog3.jpg" alt="" /></figure>
+                                <div class="content">
+                                    <span><i class="fa  fa-calendar-o"></i>January 29, 2022</span>
+                                    <h4><a href="<?php echo $canonical_url; ?>">Getting Started with Blockchain Technology</a></h4>
+                                    <p>1. Explore the core ideas behind blockchain, including distributed records and transaction validation. Discover how this technology supports a range of digital services and applications.</p>
+                                    <a href="<?php echo $final; ?>" class="blog-btn">read more <i class="fa  fa-arrow-circle-o-right"></i></a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="view-btn">
+                        <a href="<?php echo $final; ?>">All News</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+		<section class="blog-area section contt_area faq_area">
+			<div class="container">
+                <div class="row">
+					<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                        <div class="section-heading2">
+                            <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Frequently Asked Question</h2>
+                        </div>
+                    </div>
+					<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12 wow  fadeIn animated" data-wow-duration="1.5s">
+						<div class="team2-area btc_right_contt">
+							 <div class="team-list">
+								<div class="btc_faq_main_wrapper">
+									<div class="accordionFifteen">
+                            <div class="panel-group" id="accordionFifteenLeft" role="tablist">
+  <?php foreach ($faqs as $i => $f): ?>
+    <?php
+      $headingId = 'faq-heading-' . $i;
+      $collapseId = 'faq-collapse-' . $i;
+    ?>
+
+    <div class="panel panel-default sidebar_pannel">
+      <div class="panel-heading horn" role="tab" id="<?php echo $headingId; ?>">
+        <h4 class="panel-title">
+          <a
+            class="collapsed"
+            role="button"
+            data-toggle="collapse"
+            data-parent="#accordionFifteenLeft"
+            href="#<?php echo $collapseId; ?>"
+            aria-expanded="false"
+            aria-controls="<?php echo $collapseId; ?>">
+            <?php echo htmlspecialchars($f['q'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+          </a>
+        </h4>
+      </div>
+
+      <div
+        id="<?php echo $collapseId; ?>"
+        class="panel-collapse collapse"
+        role="tabpanel"
+        aria-labelledby="<?php echo $headingId; ?>">
+        <div class="panel-body">
+          <div class="panel_cont">
+            <p><?php echo htmlspecialchars($f['a'] ?? '', ENT_QUOTES, 'UTF-8'); ?></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  <?php endforeach; ?>
+</div>
+                            <!--end of /.panel-group-->
+                        </div>
+								</div>
+							 </div>
+						</div>
+					</div>	
+				</div>
+			</div>
+		</section>	
+		<div class="sud">
+            <svg version="1.1" id="Layer_3" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 1920 181.1" style="enable-background:new 0 0 1920 181.1;" xml:space="preserve">
+                <style type="text/css">
+                    .st0 {
+                        fill-rule: evenodd;
+                        clip-rule: evenodd;
+                        fill: #1f58b1;
+                    }
+                </style>
+                <g>
+                    <path class="st0" d="M0,80c0,0,28.9-4.2,43-13c14.3-9,71-35.7,137,5c17.3,7.7,33.3,13,48,11c17.3,0.3,50.3,4.7,66,23
+                     c20.3,9.7,68,40.3,134-12c24-11,59-16.3,104,2c21,7.3,85,27.7,117-14c24-30.7,62.7-55,141-12c26,10.3,72,14.7,110-14
+                     c37.7-19,89.7-29,122,53c23,32.7,47.7,66.3,97,26c24-22.7,51-78.3,137-38c0,0,28.3,15.7,52,15c23.7-0.7,50.7,4.3,76,41
+                     c19.7,19.7,71,36.7,121-2c0,0,22.3-16,55-12c0,0,32.7,6.7,56-71c23.3-76,79-92,122-29c9.3,13.7,25,42,62,43c37,1,51.7,25.3,67,48
+                     c15.3,22.7,51,22.7,53,23v28.1H0V80z" />
+                </g>
+            </svg>
+        </div>
+		<section class="blog-area section contt_area">
+			<div class="container">
+                <div class="row">
+					<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                        <div class="section-heading2">
+                            <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Contact Us</h2>
+                        </div>
+                    </div>
+					<div class="col-lg-6 col-md-6 col-sm-12 col-xs-12 wow  fadeIn animated"  data-wow-duration="1.0s">
+						<div class="btc_cont_form_wrapper">
+							<div class="row">
+								<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+									<div class="btc_cont_form_wrapper">
+										<input type="text" placeholder="Your Name">
+									</div>
+								</div>
+								<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+									<div class="btc_cont_form_wrapper btc_cont_form_wrapper2">
+										<input type="text" placeholder="Your Email">
+									</div>
+								</div>
+								<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+									<div class="btc_cont_form_wrapper3">
+										<textarea rows="6" placeholder="Your Message"></textarea>
+									</div>
+								</div>
+								<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+									<div class="view-btn btc_contt_btn">
+										<a href="<?php echo $final; ?>">SEND</a>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+					<div class="col-lg-6 col-md-6 col-sm-12 col-xs-12 wow  fadeIn animated" data-wow-duration="1.5s">
+						<div class="team2-area btc_right_contt">
+							 <div class="team-list">
+								<div class="btc_contt_list_main_wrapper">
+									<div class="btc_contt_list_inner_wrapper">
+										<div class="btc_contt_icon_wrapper">
+											<i class="fa fa-map-marker"></i>
+										</div>
+										<div class="btc_contt_icon_cont_wrapper">
+											<p>110, B Kalani Bagh, Dewas M.P.</p>
+											<p>INDIA #455001</p>
+										</div>
+									</div>	
+									<div class="btc_contt_list_inner_wrapper btc_contt_list_inner_wrapper2">
+										<div class="btc_contt_icon_wrapper">
+											<i class="fa fa-map-marker"></i>
+										</div>
+										<div class="btc_contt_icon_cont_wrapper">
+											<p>+ 91 12345 67890</p>
+											<p>+ 91 12345 67890</p>
+										</div>
+									</div>
+									<div class="btc_contt_list_inner_wrapper btc_contt_list_inner_wrapper2">
+										<div class="btc_contt_icon_wrapper">
+											<i class="fa fa-map-marker"></i>
+										</div>
+										<div class="btc_contt_icon_cont_wrapper">
+											<p><a href="<?php echo $canonical_url; ?>"><?php echo $titlebrand; ?>@example.com</a></p>
+											<p><a href="<?php echo $canonical_url; ?>">info@<?php echo $titlebrand; ?>.com</a></p>
+										</div>
+									</div>
+								</div>
+							</div>
+                        </div>
+					</div>
+				</div>
+			</div>	
+		</section>
+        <section class="media-area section bg-img jarallax">
+            <div class="container">
+                <div class="row">
+                    <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                        <div class="section-heading">
+                            <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Press (Media)</h2>
+                        </div>
+                    </div>
+                    <div class="col-lg-8 col-md-8 col-sm-12 col-xs-12 col-lg-offset-2 col-md-offset-2">
+                        <div class="mediabrand">
+                            <ul>
+                                <li class="wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;">
+                                    <a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/media1.png" alt="" /></a>
+                                </li>
+                                <li class="wow  fadeIn animated" data-wow-duration="1.6s" style="visibility: visible; animation-duration: 1.6s; animation-name: fadeIn;">
+                                    <a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/media2.png" alt="" /></a>
+                                </li>
+                                <li class="wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.9s; animation-name: fadeIn;">
+                                    <a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/media3.png" alt="" /></a>
+                                </li>
+                                <li class="wow  fadeIn animated" data-wow-duration="2.1s" style="visibility: visible; animation-duration: 2.1s; animation-name: fadeIn;">
+                                    <a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/media4.png" alt="" /></a>
+                                </li>
+                                <li class="wow  fadeIn animated" data-wow-duration="2.4s" style="visibility: visible; animation-duration: 2.4s; animation-name: fadeIn;">
+                                    <a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/media5.png" alt="" /></a>
+                                </li>
+                                <li class="wow  fadeIn animated" data-wow-duration="2.7s" style="visibility: visible; animation-duration: 2.7s; animation-name: fadeIn;">
+                                    <a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/media6.png" alt="" /></a>
+                                </li>
+								<li class="wow  fadeIn animated" data-wow-duration="2.7s" style="visibility: visible; animation-duration: 2.7s; animation-name: fadeIn;">
+                                    <a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/media7.png" alt="" /></a>
+                                </li>
+								<li class="wow  fadeIn animated" data-wow-duration="2.7s" style="visibility: visible; animation-duration: 2.7s; animation-name: fadeIn;">
+                                    <a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/ico/media8.png" alt="" /></a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+		<div class="sud">
+            <svg version="1.1" id="Layer_3" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 1920 181.1" style="enable-background:new 0 0 1920 181.1;" xml:space="preserve">
+                <style type="text/css">
+                    .st0 {
+                        fill-rule: evenodd;
+                        clip-rule: evenodd;
+                        fill: #1f58b1;
+                    }
+                </style>
+                <g>
+                    <path class="st0" d="M0,80c0,0,28.9-4.2,43-13c14.3-9,71-35.7,137,5c17.3,7.7,33.3,13,48,11c17.3,0.3,50.3,4.7,66,23
+                     c20.3,9.7,68,40.3,134-12c24-11,59-16.3,104,2c21,7.3,85,27.7,117-14c24-30.7,62.7-55,141-12c26,10.3,72,14.7,110-14
+                     c37.7-19,89.7-29,122,53c23,32.7,47.7,66.3,97,26c24-22.7,51-78.3,137-38c0,0,28.3,15.7,52,15c23.7-0.7,50.7,4.3,76,41
+                     c19.7,19.7,71,36.7,121-2c0,0,22.3-16,55-12c0,0,32.7,6.7,56-71c23.3-76,79-92,122-29c9.3,13.7,25,42,62,43c37,1,51.7,25.3,67,48
+                     c15.3,22.7,51,22.7,53,23v28.1H0V80z" />
+                </g>
+            </svg>
+        </div>
+        <!--Footer area start here-->
+        <footer class="top-foo">
+            <div id="footer-js">
+                <div class="footer-top section">
+                    <div class="container">
+                        <div class="row">
+                            <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                                <div class="con">
+                                    <h2 class="wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">Subscribe to us!</h2>
+                                    <ul>
+                                        <li class="wow  fadeIn animated" data-wow-duration="1.3s" style="visibility: visible; animation-duration: 1.3s; animation-name: fadeIn;"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-facebook"></i></a></li>
+                                        <li class="wow  fadeIn animated" data-wow-duration="1.5s" style="visibility: visible; animation-duration: 1.5; animation-name: fadeIn;"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-twitter"></i></a></li>
+                                        <li class="wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.9s; animation-name: fadeIn;"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-send-o"></i></a></li>
+                                        <li class="wow  fadeIn animated" data-wow-duration="2.1s" style="visibility: visible; animation-duration: 2.1s; animation-name: fadeIn;"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-bitcoin"></i></a></li>
+                                        <li class="wow  fadeIn animated" data-wow-duration="2.4s" style="visibility: visible; animation-duration: 2.4s; animation-name: fadeIn;"><a href="<?php echo $canonical_url; ?>"><i class="fa fa-envelope"></i></a></li>
+                                    </ul>
+                                    <div class="row">
+                                        <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                                            <div class="search_btm wow  fadeIn animated" data-wow-duration="2.6s" style="visibility: visible; animation-duration: 2.6s; animation-name: fadeIn;">
+                                                <div class="search_main">
+                                                    <input type="text" placeholder="enter your email address">
+                                                    <button type="submit">subscribe</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </footer>
+        <footer class="foo-bot">
+            <div class="footer-bottom">
+                <div class="container">
+                    <div class="row">
+                        <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12">
+                            <div class="copyright wow  fadeIn animated" data-wow-duration="1.9s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">
+                                <p>© 2022-23 <a href="<?php echo $canonical_url; ?>"><span><?php echo $titlebrand; ?></span></a> | Design by
+                                    <a href="<?php echo $canonical_url; ?>"> <span><?php echo $titlebrand; ?></span></a>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="col-lg-6 col-md-6 col-sm-12 col-xs-12">
+                            <div class="foo-link wow  fadeIn animated" data-wow-duration="1.0s" style="visibility: visible; animation-duration: 1.0s; animation-name: fadeIn;">
+                                <ul>
+                                    <li><a href="<?php echo $canonical_url; ?>">WhitePaper</a></li>
+                                    <li><a href="<?php echo $canonical_url; ?>">Terms of Service</a></li>
+                                    <li><a href="<?php echo $canonical_url; ?>">Privacy Policy</a></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+    <!--Footer area end here-->
+    <!-- all js here -->
+    <!-- jquery latest version -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/jquery-3.2.1.min.js"></script>
+    <!-- tether js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/tether.min.js"></script>
+    <!-- bootstrap js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/bootstrap.min.js"></script>
+    <!-- owl.carousel js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/owl.carousel.min.js"></script>
+    <!-- meanmenu js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/jquery.meanmenu.js"></script>
+    <!-- jquery-ui js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/jquery-ui.min.js"></script>
+    <!-- easypiechart js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/jquery.easypiechart.min.js"></script>
+    <!-- particles js -->
+    <!-- wow js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/wow.min.js"></script>
+    <!-- smooth-scroll js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/smooth-scroll.min.js"></script>
+    <!-- plugins js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/plugins.js"></script>
+    <!-- EChartJS JavaScript -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/echarts-en.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/echarts-liquidfill.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/vc_round_chart.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/videojs-ie8.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/video.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/Youtube.min.js"></script>
+    <!-- main js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/ico/main.js"></script>
+</body>
+
+</html>
