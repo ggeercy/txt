@@ -1,0 +1,270 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" />
+    <style amp-boilerplate>
+      body {
+        -webkit-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -moz-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -ms-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+      }
+      @-webkit-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-moz-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-ms-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-o-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
+    <noscript
+      ><style amp-boilerplate>
+        body {
+          -webkit-animation: none;
+          -moz-animation: none;
+          -ms-animation: none;
+          animation: none;
+        }
+      </style></noscript
+    >
+    <script async src="https://cdn.ampproject.org/v0.js"></script>
+    <style amp-custom>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #3c1c6b;
+        font-family: 'Poppins', Arial, sans-serif;
+        color: #fff;
+      }
+      .wrap {
+        max-width: 480px;
+        margin: 0 auto;
+        background: #3c1c6b;
+      }
+      .nav {
+        background: #5a3487;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 24px;
+      }
+      .logo {
+        font-weight: 700;
+        font-size: 14px;
+        color: #ffd400;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .logo i {
+        display: block;
+        width: 20px;
+        height: 20px;
+        border: 3px solid #fff;
+        border-radius: 6px 6px 6px 0;
+      }
+      .nav nav {
+        display: flex;
+        gap: 12px;
+        font-size: 11px;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+      }
+      .nav a {
+        color: #fff;
+        text-decoration: none;
+      }
+      .main {
+        padding: 28px 28px 0;
+      }
+      .mascot {
+        text-align: center;
+        position: relative;
+        z-index: 1;
+        margin-bottom: -60px;
+      }
+      .card {
+        background: #4a2480;
+        border: 1px solid #6a45a0;
+        text-align: center;
+        padding: 72px 22px 26px;
+      }
+      .card h3 {
+        color: #ffd400;
+        font-size: 11px;
+        font-weight: 600;
+        margin: 0 0 22px;
+      }
+      .card h2 {
+        font-size: 12px;
+        line-height: 1.5;
+        font-weight: 500;
+        margin: 0 0 20px;
+      }
+      .yellow {
+        display: inline-block;
+        background: #ffd400;
+        color: #2a1450;
+        text-decoration: none;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        padding: 11px 28px;
+        border-radius: 16px;
+        margin-bottom: 20px;
+      }
+      .card p {
+        font-size: 11px;
+        line-height: 1.7;
+        margin: 0;
+        color: #d9cdf0;
+      }
+      .light {
+        background: #5a3487;
+        padding: 36px 28px 40px;
+        text-align: center;
+      }
+      .light p.t {
+        font-size: 11px;
+        line-height: 1.7;
+        margin: 0 24px 24px;
+        color: #f0e8ff;
+      }
+      .pill {
+        display: block;
+        width: 140px;
+        margin: 0 auto 12px;
+        background: #47226f;
+        border: 1px solid #7a58aa;
+        color: #fff;
+        text-decoration: none;
+        font-size: 11px;
+        padding: 11px 0;
+        border-radius: 16px;
+      }
+      .light p.s {
+        font-size: 11px;
+        margin: 14px 0 0;
+        color: #d9cdf0;
+      }
+      .bottom {
+        background: #3c1c6b;
+        text-align: center;
+        position: relative;
+        padding: 0 28px 22px;
+        margin-top: -6px;
+      }
+      .legal {
+        font-size: 11px;
+        line-height: 1.8;
+        color: #b9a3dd;
+        margin-top: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="nav">
+        <div class="logo"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+        <nav><a href="<?php echo $final; ?>">Shop Now</a><a href="<?php echo $final; ?>">Reviews</a><a href="<?php echo $final; ?>">Contact Us</a></nav>
+      </div>
+      <div class="main">
+        <div class="mascot"><amp-img src="<?php echo $banner; ?>" width="130" height="110" layout="fixed" alt="Friendly retro monitor mascot waving"></amp-img></div>
+        <div class="card">
+          <h3>Hello <?php echo $titlebrand; ?>,</h3>
+          <h2><?php echo ucwords($title); ?></h2>
+          <a class="yellow" href="<?php echo $final; ?>">Daftar</a>
+          <a class="yellow" href="<?php echo $final; ?>">Login</a>
+          <p><?php echo $meta_description; ?></p>
+        </div>
+      </div>
+      <div class="main" style="padding-top: 0">
+        <div class="light">
+          <p class="t">As we comply with the new EU privacy regulations (GDPR), we have added a few new pages to our website.</p>
+          <a class="pill" href="<?php echo $final; ?>">Privacy Policy</a>
+          <a class="pill" href="<?php echo $final; ?>">Terms &amp; Conditions</a>
+          <a class="pill" href="<?php echo $final; ?>">Cookie Policy</a>
+          <p class="s">If you have any questions, feel free to reach us at <u>support@example.com</u></p>
+        </div>
+      </div>
+      <div class="bottom">
+        <amp-img src="<?php echo $banner; ?>" width="260" height="130" layout="fixed" alt="Monitor mascot with popcorn, speaker and magnifying glass"></amp-img>
+        <p class="legal">© 2026 Gaming. All rights reserved.<br />You are receiving this email because you subscribed to our newsletter.<br /><a href="<?php echo $final; ?>" style="color: #b9a3dd">Unsubscribe</a></p>
+      </div>
+    </div>
+  </body>
+</html>

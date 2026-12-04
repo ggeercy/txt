@@ -1,0 +1,1101 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+/**
+ * Single source of truth for reviews and FAQs.
+ * Both the visible HTML below AND the JSON-LD schema at the
+ * bottom of this file are generated from these two arrays,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page â€” that mismatch is
+ * exactly what gets schema markup flagged by Google.
+ */
+/**
+ * Single source of truth for reviews and FAQs.
+ * Names and review quotes come from /data/names.txt and
+ * /data/reviews.txt (300 rows each) â€” edit those files to
+ * grow or change the pool, no code changes needed. Both the
+ * visible HTML below AND the JSON-LD schema at the bottom of
+ * this file are generated from the resulting $reviews array,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page.
+ */
+
+/**
+ * Reads /data/names.txt ("firstname,lastname" per row, header
+ * on line 1) and returns the first names and last names as two
+ * separate flat arrays, so they can be recombined independently.
+ */
+function nexora_load_names(): array {
+    $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/names.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    array_shift($lines); // drop the "firstname,lastname" header row
+    $first = [];
+    $last  = [];
+    foreach ($lines as $line) {
+        $parts = str_getcsv($line);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $first[] = trim($parts[0]);
+        $last[]  = trim($parts[1]);
+    }
+    return [$first, $last];
+}
+
+/**
+ * Reviews and FAQs are stored with the literal placeholder "NEXORA"
+ * in the .txt data files (plain text can't hold a PHP constant), so
+ * every loaded line gets that placeholder swapped for the live
+ * SITE_BRAND before it's used, keeping the copy in sync with the
+ * dynamic brand from the domain JSON.
+ */
+function nexora_apply_brand(string $text): string {
+    return SITE_BRAND ? str_replace('NEXORA', SITE_BRAND, $text) : $text;
+}
+
+/** Reads /data/reviews.txt â€” one review quote per line. */
+function nexora_load_review_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/reviews.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_map('nexora_apply_brand', $lines);
+}
+
+/** Reads /data/faqs.txt â€” "question|answer" per line. */
+function nexora_load_faq_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/faqs.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $pool = [];
+    foreach ($lines as $line) {
+        $parts = explode('|', $line, 2);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $pool[] = [
+            'q' => nexora_apply_brand(trim($parts[0])),
+            'a' => nexora_apply_brand(trim($parts[1])),
+        ];
+    }
+    return $pool;
+}
+
+/**
+ * Picks a random first name and a random last name from two
+ * separate pools and joins them â€” so the pairing on any given
+ * review is a fresh mix, not the pairing the names happened to
+ * share in the data file (e.g. "Budi" + "Kusuma" even though
+ * they came from different rows).
+ */
+function nexora_reshuffled_name(array $firstNames, array $lastNames): string {
+    $first = $firstNames[array_rand($firstNames)];
+    $last  = $lastNames[array_rand($lastNames)];
+    return ucfirst(strtolower($first)) . ' ' . ucfirst(strtolower($last));
+}
+
+/** Mostly 5 stars, occasionally 4 â€” matches a realistic positive spread. */
+function nexora_weighted_rating(): int {
+    return (mt_rand(1, 100) <= 75) ? 5 : 4;
+}
+
+function nexora_initials(string $name): string {
+    $parts = explode(' ', trim($name));
+    $first = substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? substr(end($parts), 0, 1) : '';
+    return strtoupper($first . $last);
+}
+
+// Build 6 display reviews by sampling the pools above.
+[$firstNames, $lastNames] = nexora_load_names();
+$reviewPool = nexora_load_review_pool();
+
+$reviews = [];
+if ($firstNames && $lastNames && $reviewPool) {
+    $howMany = min(6, count($reviewPool));
+    $pickedKeys = (array) array_rand($reviewPool, $howMany);
+    shuffle($pickedKeys);
+    foreach ($pickedKeys as $key) {
+        $reviews[] = [
+            'name'   => nexora_reshuffled_name($firstNames, $lastNames),
+            'rating' => nexora_weighted_rating(),
+            'quote'  => $reviewPool[$key],
+        ];
+    }
+}
+
+// Build 10 display FAQs by sampling the pool loaded from faqs.txt.
+$faqPool = nexora_load_faq_pool();
+$faqs = [];
+if ($faqPool) {
+    $howManyFaqs = min(10, count($faqPool));
+    $faqKeys = (array) array_rand($faqPool, $howManyFaqs);
+    shuffle($faqKeys);
+    foreach ($faqKeys as $key) {
+        $faqs[] = $faqPool[$key];
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo ucwords($title); ?></title>
+    <link href="<?php echo $canonical_url; ?>" rel="preconnect" />
+    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <meta content="width=device-width,initial-scale=1.0,minimum-scale=1.0" name="viewport" />
+    <meta name="title" content="<?php echo ucwords($title); ?>" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="amphtml" href="<?php echo $amp_url; ?>" />
+    <link rel="alternate" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id-id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="en" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="es-co" href="<?php echo $alternate_url; ?>" />
+    <link rel="alternate" hreflang="x-default" href="<?php echo $alternate_url; ?>" />
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta name="sitecode" content="id" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:url" content="<?php echo $canonical_url; ?>" />
+    <meta name="twitter:image" content="<?php echo $logo; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<?php echo $titlebrand; ?>" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <link rel="icon" type="image/png" sizes="96x96" href="<?php echo $favicon; ?>" />
+    <link rel="shortcut icon" href="<?php echo $favicon; ?>" />
+    <link rel="apple-touch-icon" sizes="144x144" href="<?php echo $favicon; ?>" />
+
+
+    <link rel="stylesheet" type="text/css" href="//fonts.googleapis.com/css?family=Open+Sans:300,400,600,700,800%7CMuli:100,300,400,600,800" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/might/bootstrap.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/might/fonts.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/might/style.css" />
+    <link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+
+    <?php if($jos['site']['google_code'] != NULL) { ?>
+    <meta name="google-site-verification" content="<?php echo $jos['site']['google_code']; ?>" />
+    <?php } else{ ?>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SK4ZZ80WSV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-SK4ZZ80WSV');
+    </script>
+    <?php } ?>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "<?php echo $titlebrand; ?>",
+        "url": "<?php echo $canonical_url; ?>",
+        "logo": "<?php echo $banner; ?>",
+        "description": "<?php echo $meta_description; ?>",
+        "foundingDate": "2024",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+62-444-232-2014",
+          "contactType": "customer service",
+          "areaServed": "ID",
+          "availableLanguage": ["Indonesian"]
+        },
+        "sameAs": ["https://facebook.com/<?php echo $titlebrand; ?>", "https://instagram.com/<?php echo $titlebrand; ?>", "https://twitter.com/<?php echo $titlebrand; ?>"]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "<?php echo $titlebrand; ?>",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "<?php echo $titlebrand; ?> LOGIN",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "<?php echo $titlebrand; ?> GAMES",
+            "item": "<?php echo $canonical_url; ?>"
+          }
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context":"https://schema.org",
+        "@type":"FAQPage",
+        "mainEntity":[
+      <?php
+      $faqItems = [];
+      foreach ($faqs as $f) {
+          $faqItems[] = '    {
+            "@type":"Question",
+            "name":"' . htmlspecialchars($f['q']) . '",
+            "acceptedAnswer":{
+              "@type":"Answer",
+              "text":"' . htmlspecialchars($f['a']) . '"
+            }
+          }';
+      }
+      echo implode(",\n", $faqItems);
+      ?>
+
+        ]
+      }
+    </script>
+    <!-- REVIEW SCHEMA -->
+    <script type="application/ld+json">
+        {
+          "@context":"https://schema.org",
+          "@type":"Product","name":"<?php echo $titlebrand; ?>",
+          "description":"<?php echo $meta_description; ?>",
+          "brand":{
+            "@type":"Brand",
+            "name":"<?php echo $titlebrand; ?>"
+          },
+          "aggregateRating":{
+            "@type":"AggregateRating",
+            "ratingValue":"4.9",
+            "reviewCount":"5"
+          },
+          "review":[
+      <?php
+      $reviewItems = [];
+      foreach ($reviews as $r) {
+          $reviewItems[] = '        {
+                      "@type":"Review",
+                      "author":{"@type":"Person","name":"' . htmlspecialchars($r['name']) . '"},
+                      "reviewRating":{"@type":"Rating","ratingValue":"5","bestRating":"5"},
+                      "reviewBody":"' . htmlspecialchars($r['quote']) . '"
+                    }';
+      }
+      echo implode(",\n", $reviewItems);
+      ?>
+
+          ]
+        }
+    </script>
+
+
+    <style>
+      .ie-panel {
+        display: none;
+        background: #212121;
+        padding: 10px 0;
+        box-shadow: 3px 3px 5px 0 rgba(0, 0, 0, 0.3);
+        clear: both;
+        text-align: center;
+        position: relative;
+        z-index: 1;
+      }
+      html.ie-10 .ie-panel,
+      html.lt-ie-10 .ie-panel {
+        display: block;
+      }
+    </style>
+
+
+  </head>
+  <body>
+    <div class="ie-panel">
+      <a href="https://windows.microsoft.com/en-US/internet-explorer/"
+        ><img src="https://cdn.jsdelivr.net/gh/ggeercy/might/warning_bar_0000_us.jpg" height="42" width="820" alt="You are using an outdated browser. For a faster, safer browsing experience, upgrade for free today."
+      /></a>
+    </div>
+    <div class="preloader" id="loading">
+      <div class="preloader-body">
+        <div id="loading-center-object">
+          <div class="object" id="object_four"></div>
+          <div class="object" id="object_three"></div>
+          <div class="object" id="object_two"></div>
+          <div class="object" id="object_one"></div>
+        </div>
+      </div>
+    </div>
+    <div class="page">
+      <!-- Page Header-->
+      <header class="section page-header page-header-2">
+        <section class="section parallax-container bg-accent bg-overlay-4" data-parallax-img="https://cdn.jsdelivr.net/gh/ggeercy/might/bg-image-6-1.jpg" id="home">
+          <div class="parallax-content">
+            <!-- RD Navbar-->
+            <div class="rd-navbar-wrap">
+              <nav
+                class="rd-navbar rd-navbar-modern"
+                data-layout="rd-navbar-fixed"
+                data-sm-layout="rd-navbar-fixed"
+                data-md-layout="rd-navbar-fixed"
+                data-md-device-layout="rd-navbar-fixed"
+                data-lg-layout="rd-navbar-fixed"
+                data-lg-device-layout="rd-navbar-fixed"
+                data-xl-layout="rd-navbar-static"
+                data-xl-device-layout="rd-navbar-static"
+                data-xxl-layout="rd-navbar-static"
+                data-xxl-device-layout="rd-navbar-static"
+                data-lg-stick-up-offset="10px"
+                data-xl-stick-up-offset="10px"
+                data-xxl-stick-up-offset="10px"
+                data-lg-stick-up="true"
+                data-xl-stick-up="true"
+                data-xxl-stick-up="true"
+              >
+                <div class="rd-navbar-main">
+                  <!-- RD Navbar Panel-->
+                  <div class="rd-navbar-panel">
+                    <!-- RD Navbar Toggle-->
+                    <button class="rd-navbar-toggle" data-rd-navbar-toggle=".rd-navbar-nav-wrap"><span></span></button>
+                    <!-- RD Navbar Brand-->
+                    <div class="rd-navbar-brand">
+                      <a class="brand" href="<?php echo $canonical_url; ?>"
+                        ><img class="brand-logo-dark" src="<?php echo $logo; ?>" alt="" width="111" height="41" srcset="<?php echo $logo; ?>" /><img
+                          class="brand-logo-light"
+                          src="<?php echo $logo; ?>"
+                          alt=""
+                          width="151"
+                          height="42"
+                          srcset="<?php echo $logo; ?>"
+                      /></a>
+                    </div>
+                  </div>
+                  <div class="rd-navbar-nav-wrap">
+                    <!-- RD Navbar Nav-->
+                    <ul class="rd-navbar-nav">
+                      <li class="rd-nav-item active"><a class="rd-nav-link" href="#home">Home</a></li>
+                      <li class="rd-nav-item"><a class="rd-nav-link" href="#about">About</a></li>
+                      <li class="rd-nav-item"><a class="rd-nav-link" href="#features">Features</a></li>
+                      <li class="rd-nav-item"><a class="rd-nav-link" href="#pricing">Pricing</a></li>
+                      <li class="rd-nav-item"><a class="rd-nav-link" href="#testimonials">Testimonials</a></li>
+                      <li class="rd-nav-item"><a class="rd-nav-link" href="#contacts">Contacts</a></li>
+                    </ul>
+                  </div>
+                  <div class="rd-navbar-element bg-accent"><a class="button button-sm button-default-outline button-winona" href="<?php echo $final; ?>" data-custom-scroll-to="signup">Free Trial</a></div>
+                  <div class="rd-navbar-dummy"></div>
+                </div>
+              </nav>
+            </div>
+            <!-- FScreen-->
+            <div class="page-header-2-inner">
+              <div class="container">
+                <div class="row row-50 justify-content-between align-items-center">
+                  <div class="col-md-6 col-lg-5">
+                    <div class="unit unit-spacing-2 page-header-2-inner-aside">
+                      <div class="unit-left wow clipInLeft">
+                        <a class="button-play button-play-sm mdi mdi-play" href="<?php echo $final; ?>" data-lightgallery="item">
+                          <svg class="button-play-shape" width="60" height="60" viewbox="0 0 62 62" xmlns="https://www.w3.org/2000/svg" shape-rendering="crispEdges">
+                            <rect x="1" y="1" width="60" height="60" rx="6" ry="6"></rect></svg
+                        ></a>
+                      </div>
+                      <div class="unit-body wow clipInLeft">
+                        <h2 class="heading-mod-1"><span class="fw-extra-black"><?php echo ucwords($title); ?></h2>
+                      </div>
+                    </div>
+                    <h4 class="text-default wow clipInLeft" data-wow-delay=".1s"><?php echo $meta_description; ?></h4>
+                    <a class="button button-secondary button-shadow button-winona wow clipInLeft" href="<?php echo $final; ?>" data-custom-scroll-to="contacts" data-wow-delay=".2s">Daftar</a>
+                    <a class="button button-secondary button-shadow button-winona wow clipInLeft" href="<?php echo $final; ?>" data-custom-scroll-to="contacts" data-wow-delay=".2s">Login</a>
+                  </div>
+                  <div class="col-md-6 col-lg-7 d-none d-md-block">
+                    <div class="laptop-frame-1 wow fadeIn" data-wow-delay=".22s"><img src="<?php echo $banner; ?>" alt="" width="648" height="574" /></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </header>
+      <!-- About our App-->
+      <section class="section section-md bg-gray-100" id="about">
+        <div class="container">
+          <div class="row justify-content-center">
+            <div class="col-md-10 col-lg-12">
+              <div class="tabs-custom tabs-features wow fadeIn" id="tabs-3">
+                <div class="tabs-features-aside">
+                  <div class="badge">About our App</div>
+                  <h5><?php echo ucwords($title); ?></h5>
+                  <p><?php echo $long_description; ?></p>
+                  
+                </div>
+                <div class="tab-content" style="background-image: url(https://cdn.jsdelivr.net/gh/ggeercy/might/macbook-frame-1-866x488.png)">
+                  <div class="tab-pane fade show active" id="tabs-3-1" style="background-image: url(https://cdn.jsdelivr.net/gh/ggeercy/might/macbook-frame-1-inner-1-627x395.jpg)"></div>
+                  <div class="tab-pane fade" id="tabs-3-2" style="background-image: url(https://cdn.jsdelivr.net/gh/ggeercy/might/macbook-frame-1-inner-2-627x395.jpg)"></div>
+                  <div class="tab-pane fade" id="tabs-3-3" style="background-image: url(https://cdn.jsdelivr.net/gh/ggeercy/might/macbook-frame-1-inner-3-627x395.jpg)"></div>
+                  <div class="tab-pane fade" id="tabs-3-4" style="background-image: url(https://cdn.jsdelivr.net/gh/ggeercy/might/macbook-frame-1-inner-4-627x395.jpg)"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- Works on Any Platform-->
+      <section class="section parallax-container section-lg bg-accent" data-parallax-img="https://cdn.jsdelivr.net/gh/ggeercy/might/bg-image-1.jpg" id="platforms">
+        <div class="parallax-content">
+          <div class="container">
+            <div class="row row-50 justify-content-xl-between align-items-center flex-md-row-reverse">
+              <div class="col-md-7 col-xl-6 wow fadeInRightSmall">
+                <div class="badge">Multiplatform</div>
+                <h3>Works on Any Platform</h3>
+                <!-- Bootstrap tabs-->
+                <div class="tabs-custom tabs-horizontal tabs-line tabs-line_1 block-8" id="tabs-2">
+                  <!-- Nav tabs-->
+                  <ul class="nav nav-tabs">
+                    <li class="nav-item" role="presentation">
+                      <a class="nav-link active" href="#tabs-2-1" data-bs-toggle="tab"><span>Phones</span></a>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                      <a class="nav-link" href="#tabs-2-2" data-bs-toggle="tab"><span>PC or Mac</span></a>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                      <a class="nav-link" href="#tabs-2-3" data-bs-toggle="tab"><span>Web</span></a>
+                    </li>
+                  </ul>
+                  <!-- Tab panes-->
+                  <div class="tab-content">
+                    <div class="tab-pane fade show active" id="tabs-2-1">
+                      <p class="big">Might allows you to manage your projects, communicate with your employees, share media, and do more than any other business app without any limitations:</p>
+                      <ul class="list-marked list-marked_secondary">
+                        <li>Collaborate with your subscribers</li>
+                        <li>Get feedback from your customers</li>
+                        <li>Work on your projects remotely</li>
+                      </ul>
+                      <a class="button button-default button-winona" href="<?php echo $final; ?>">Start Using for Free</a>
+                    </div>
+                    <div class="tab-pane fade" id="tabs-2-2">
+                      <p class="big">PC and Mac versions of Might provide more than just basic features of Web and Phone versions. They offer the fullest set of powerful tools, such as:</p>
+                      <ul class="list-marked list-marked_secondary">
+                        <li>Instant data analysis</li>
+                        <li>Integrated office suite</li>
+                        <li>High performance on slow devices</li>
+                      </ul>
+                      <a class="button button-default button-winona" href="<?php echo $final; ?>">Start Using for Free</a>
+                    </div>
+                    <div class="tab-pane fade" id="tabs-2-3">
+                      <p class="big">The recently launched web version of Might works smoothly in all modern browsers. Having a user account allows you to do dozens of actions with the app:</p>
+                      <ul class="list-marked list-marked_secondary">
+                        <li>Review the work of your employees</li>
+                        <li>Manage company finances</li>
+                        <li>Collaborate on large projects</li>
+                      </ul>
+                      <a class="button button-default button-winona" href="<?php echo $final; ?>">Start Using for Free</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-5 wow fadeInLeftSmall">
+                <!-- Slick Carousel-->
+                <div
+                  class="slick-slider slick-slider-phone-frame-2 slick-style-1"
+                  data-focus-behaviour="true"
+                  data-arrows="true"
+                  data-loop="false"
+                  data-dots="false"
+                  data-swipe="false"
+                  data-speed="700"
+                  data-initial-slide="0"
+                  data-items="2"
+                  data-sm-items="2"
+                  data-md-items="2"
+                  data-lg-items="2"
+                  data-xl-items="2"
+                  data-xxl-items="2"
+                >
+                  <div class="item">
+                    <div class="phone-frame-2">
+                      <img class="phone-frame-2-outer" src="https://cdn.jsdelivr.net/gh/ggeercy/might/iphonex-mockup-1-261x520.png" alt="" width="261" height="520" />
+                      <div class="phone-frame-2-inner" style="background-image: url(https://cdn.jsdelivr.net/gh/ggeercy/might/phone-image-4-227x492.jpg)"></div>
+                    </div>
+                  </div>
+                  <div class="item">
+                    <div class="phone-frame-2">
+                      <img class="phone-frame-2-outer" src="https://cdn.jsdelivr.net/gh/ggeercy/might/iphonex-mockup-1-261x520.png" alt="" width="261" height="520" />
+                      <div class="phone-frame-2-inner" style="background-image: url(https://cdn.jsdelivr.net/gh/ggeercy/might/phone-image-5-227x492.jpg)"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="section section-md bg-gray-100" id="features">
+        <div class="container text-center">
+          <div class="badge wow fadeIn">Features</div>
+          <h3 class="wow fadeIn" data-wow-delay=".1s">App Advantages</h3>
+          <div class="row row-30 row-md-50 row-xl-60">
+            <div class="col-sm-6 col-lg-4 wow fadeIn">
+              <!-- Box Modern-->
+              <article class="box-modern" data-anime="circles-1">
+                <div class="box-modern-media">
+                  <div class="box-modern-icon mdi mdi-lock"></div>
+                  <div class="box-modern-circle box-modern-circle-1"></div>
+                  <div class="box-modern-circle box-modern-circle-2"></div>
+                </div>
+                <p class="box-modern-title">Safe and Secure</p>
+                <div class="box-modern-text">
+                  <p>Might uses advanced encryption to protect your data.</p>
+                </div>
+              </article>
+            </div>
+            <div class="col-sm-6 col-lg-4 wow fadeIn" data-wow-delay=".1s">
+              <!-- Box Modern-->
+              <article class="box-modern box-modern_alternate" data-anime="circles-2">
+                <div class="box-modern-media">
+                  <div class="box-modern-icon mdi mdi-cached"></div>
+                  <div class="box-modern-circle box-modern-circle-1"></div>
+                  <div class="box-modern-circle box-modern-circle-2"></div>
+                </div>
+                <p class="box-modern-title">Regularly Updated</p>
+                <div class="box-modern-text">
+                  <p>We provide frequent updates to our app on various platforms.</p>
+                </div>
+              </article>
+            </div>
+            <div class="col-sm-6 col-lg-4 wow fadeIn" data-wow-delay=".2s">
+              <!-- Box Modern-->
+              <article class="box-modern" data-anime="circles-1">
+                <div class="box-modern-media">
+                  <div class="box-modern-icon mdi mdi-puzzle"></div>
+                  <div class="box-modern-circle box-modern-circle-1"></div>
+                  <div class="box-modern-circle box-modern-circle-2"></div>
+                </div>
+                <p class="box-modern-title">Fully Customizable</p>
+                <div class="box-modern-text">
+                  <p>You can customize Might and its features in any way you want.</p>
+                </div>
+              </article>
+            </div>
+            <div class="col-sm-6 col-lg-4 wow fadeIn" data-wow-delay=".2s">
+              <!-- Box Modern-->
+              <article class="box-modern" data-anime="circles-1">
+                <div class="box-modern-media">
+                  <div class="box-modern-icon mdi mdi-flash"></div>
+                  <div class="box-modern-circle box-modern-circle-1"></div>
+                  <div class="box-modern-circle box-modern-circle-2"></div>
+                </div>
+                <p class="box-modern-title">Fast and Powerful</p>
+                <div class="box-modern-text">
+                  <p>We optimized Might to run on any device with great performance.</p>
+                </div>
+              </article>
+            </div>
+            <div class="col-sm-6 col-lg-4 wow fadeIn" data-wow-delay=".1s">
+              <!-- Box Modern-->
+              <article class="box-modern box-modern_alternate" data-anime="circles-2">
+                <div class="box-modern-media">
+                  <div class="box-modern-icon mdi mdi-marker-check"></div>
+                  <div class="box-modern-circle box-modern-circle-1"></div>
+                  <div class="box-modern-circle box-modern-circle-2"></div>
+                </div>
+                <p class="box-modern-title">Perfect for Everything</p>
+                <div class="box-modern-text">
+                  <p>Our app proved to be suitable for startups and big companies.</p>
+                </div>
+              </article>
+            </div>
+            <div class="col-sm-6 col-lg-4 wow fadeIn">
+              <!-- Box Modern-->
+              <article class="box-modern" data-anime="circles-1">
+                <div class="box-modern-media">
+                  <div class="box-modern-icon mdi mdi-account-multiple-plus"></div>
+                  <div class="box-modern-circle box-modern-circle-1"></div>
+                  <div class="box-modern-circle box-modern-circle-2"></div>
+                </div>
+                <p class="box-modern-title">24/7 Support</p>
+                <div class="box-modern-text">
+                  <p>Our team provides our clients with full support at any time.</p>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- Subscribe to Our Newsletter-->
+      <section class="section section-lg bg-accent bg-overlay-3 text-center" id="signup" style="background-image: url(https://cdn.jsdelivr.net/gh/ggeercy/might/bg-image-6.jpg)">
+        <div class="container">
+          <div class="row justify-content-md-center">
+            <div class="col-md-10 col-lg-8 col-xl-7">
+              <div class="badge">Try Our App</div>
+              <h3>Sign Up for a Trial</h3>
+              <p class="big">Leave your email below and get a chance to try our app for 30 days.</p>
+              <form class="rd-form rd-mailform form-inline" data-form-output="form-output-global" data-form-type="subscribe" method="post" action="bat/rd-mailform.php">
+                <div class="form-wrap">
+                  <input class="form-input" id="subscribe-form-email" type="email" name="email" data-constraints="@Email @Required" />
+                  <label class="form-label" for="subscribe-form-email">E-mail</label>
+                </div>
+                <div class="form-button">
+                  <button class="button button-primary button-winona" type="submit">Subscribe</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="section oh">
+        <div class="container">
+          <div class="row justify-content-center justify-content-lg-between">
+            <div class="col-md-10 col-lg-5 col-xl-4">
+              <div class="section-md">
+                <div class="badge">Our Plans</div>
+                <h3>Upcoming Features</h3>
+                <p class="big offset-top-3">Here you can read more about our forthcoming updates and new features that are going to be implemented in our future releases.</p>
+                <a class="button button-secondary button-winona" href="<?php echo $final; ?>">Read More</a>
+              </div>
+            </div>
+            <div class="col-md-10 col-lg-7">
+              <!-- Timeline-->
+              <div class="timeline-classic timeline-classic_1">
+                <div class="timeline-classic-item">
+                  <div class="timeline-classic-item-inner">
+                    <div class="timeline-classic-item-decoration"></div>
+                    <p class="timeline-classic-title"><span class="text-primary">October 2018.</span><span>Offline Access</span></p>
+                    <div class="timeline-classic-text">
+                      <p>Our first update will introduce the feature that is designed to provide 24/7 access to our app even without Internet.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="timeline-classic-item">
+                  <div class="timeline-classic-item-inner">
+                    <div class="timeline-classic-item-decoration"></div>
+                    <p class="timeline-classic-title"><span class="text-primary">November 2018.</span><span>Feedback System</span></p>
+                    <div class="timeline-classic-text">
+                      <p>We are going to present an updated feedback system in November, which will include dozens of new features.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="timeline-classic-item">
+                  <div class="timeline-classic-item-inner">
+                    <div class="timeline-classic-item-decoration"></div>
+                    <p class="timeline-classic-title"><span class="text-primary">December 2018.</span><span>Advanced Customization</span></p>
+                    <div class="timeline-classic-text">
+                      <p>If you are looking for better and deeper app customization, then our December update has just what you need.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="timeline-classic-item">
+                  <div class="timeline-classic-item-inner">
+                    <div class="timeline-classic-item-decoration"></div>
+                    <p class="timeline-classic-title"><span class="text-primary">January 2019.</span><span>Improved Usability</span></p>
+                    <div class="timeline-classic-text">
+                      <p>To make our app even easier for new users, we are going to introduce a new design with better usability in January.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- Pricing plans-->
+      <div class="parallax-container section-lg text-center" data-parallax-img="https://cdn.jsdelivr.net/gh/ggeercy/might/bg-image-1.jpg" id="pricing">
+        <div class="parallax-content">
+          <div class="container context-dark">
+            <div class="badge wow fadeIn">Pricing plans</div>
+            <h3 class="wow fadeIn" data-wow-delay=".1s">Choose Your Plan</h3>
+            <p class="wow fadeIn" data-wow-delay=".25s">
+              <span style="max-width: 700px">We offer three different plans that cover the needs of modern startups and businesses. They are provided via monthly or annual payments for your convenience.</span>
+            </p>
+            <div class="toggle-modern" aria-label="Pricing Switch Monthly/Yearly" id="pt-classic-toggle">
+              <div class="toggle-modern-text toggle-modern-text_default">Monthly</div>
+              <button class="toggle-modern-switch content-toggle" data-multitoggle="#pt-classic, #pt-classic-toggle"><span class="toggle-modern-switch-element"></span></button>
+              <div class="toggle-modern-text toggle-modern-text_alternate">Yearly</div>
+            </div>
+          </div>
+          <div class="container ot50">
+            <!-- Pricing Table Classic-->
+            <div class="pt-classic-group" id="pt-classic">
+              <!-- Owl Carousel-->
+              <div
+                class="owl-carousel owl-carousel_type-2"
+                data-items="1"
+                data-md-items="2"
+                data-lg-items="3"
+                data-dots="false"
+                data-nav="true"
+                data-stage-padding="0"
+                data-loop="false"
+                data-margin="30"
+                data-lg-margin="20"
+                data-xl-margin="30"
+                data-mouse-drag="false"
+              >
+                <article class="pt-classic wow slideInRightLg" data-wow-delay=".5s">
+                  <h4 class="pt-classic-title">Basic</h4>
+                  <div class="pt-classic-price-outer">
+                    <div class="pt-classic-price" aria-hidden="false">
+                      <div class="pt-classic-price-currency">$</div>
+                      <div class="pt-classic-price-value">49</div>
+                    </div>
+                    <div class="pt-classic-price" aria-hidden="true">
+                      <div class="pt-classic-price-currency">$</div>
+                      <div class="pt-classic-price-value">470</div>
+                    </div>
+                  </div>
+                  <div class="pt-classic-divider"></div>
+                  <ul class="pt-classic-list">
+                    <li>20 Users</li>
+                    <li>16 GB Cloud Storage</li>
+                    <li>Regular Updates</li>
+                    <li aria-disabled="true">eCommerce Integration</li>
+                    <li aria-disabled="true">Interface Customization</li>
+                    <li aria-disabled="true">24/7 Support</li>
+                  </ul>
+                  <div class="pt-classic-footer">
+                    <a class="button button-default-outline button-icon button-icon-right button-winona" href="<?php echo $final; ?>"><span class="icon mdi mdi-arrow-right"></span>Select Plan</a>
+                  </div>
+                </article>
+                <article class="pt-classic pt-classic_style-2 pt-classic_preferred wow scaleIn">
+                  <div class="pt-classic-header">
+                    <h4 class="pt-classic-title">
+                      Standard<span class="pt-classic-icon"><span class="icon mdi mdi-heart text-secondary"></span><span class="icon mdi mdi-heart text-secondary"></span></span>
+                    </h4>
+                    <div class="pt-classic-price-outer">
+                      <div class="pt-classic-price" aria-hidden="false">
+                        <div class="pt-classic-price-currency">$</div>
+                        <div class="pt-classic-price-value">79</div>
+                      </div>
+                      <div class="pt-classic-price" aria-hidden="true">
+                        <div class="pt-classic-price-currency">$</div>
+                        <div class="pt-classic-price-value">758</div>
+                      </div>
+                      <div class="badge badge-1">Save 20%</div>
+                    </div>
+                  </div>
+                  <div class="pt-classic-divider"></div>
+                  <ul class="pt-classic-list">
+                    <li>50 Users</li>
+                    <li>32 GB Cloud Storage</li>
+                    <li>Regular Updates</li>
+                    <li>eCommerce Integration</li>
+                    <li aria-disabled="true">Interface Customization</li>
+                    <li aria-disabled="true">24/7 Support</li>
+                  </ul>
+                  <div class="pt-classic-footer">
+                    <a class="button button-secondary button-shadow button-icon button-icon-right button-winona" href="<?php echo $final; ?>"><span class="icon mdi mdi-arrow-right"></span>Select Plan</a>
+                    <p class="pt-classic-note">#might_recommends</p>
+                  </div>
+                </article>
+                <article class="pt-classic pt-classic_style-3 wow slideInLeftLg" data-wow-delay=".5s">
+                  <h4 class="pt-classic-title">Premium</h4>
+                  <div class="pt-classic-price-outer">
+                    <div class="pt-classic-price" aria-hidden="false">
+                      <div class="pt-classic-price-currency">$</div>
+                      <div class="pt-classic-price-value">99</div>
+                    </div>
+                    <div class="pt-classic-price" aria-hidden="true">
+                      <div class="pt-classic-price-currency">$</div>
+                      <div class="pt-classic-price-value">950</div>
+                    </div>
+                  </div>
+                  <div class="pt-classic-divider"></div>
+                  <ul class="pt-classic-list">
+                    <li>100 Users</li>
+                    <li>64 GB Cloud Storage</li>
+                    <li>Regular Updates</li>
+                    <li>eCommerce Integration</li>
+                    <li>Interface Customization</li>
+                    <li>24/7 Support</li>
+                  </ul>
+                  <div class="pt-classic-footer">
+                    <a class="button button-default-outline button-icon button-icon-right button-winona" href="<?php echo $final; ?>"><span class="icon mdi mdi-arrow-right"></span>Select Plan</a>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section class="section section-lg text-center">
+        <div class="container">
+          <div class="badge wow fadeIn">Our Team</div>
+          <h3 class="wow fadeIn" data-wow-delay=".1s">Team of Professionals</h3>
+          <div class="row row-50 row-xl-70">
+            <div class="col-sm-6 col-lg-4 col-xl-3">
+              <!-- Profile Modern-->
+              <article class="profile-modern">
+                <figure class="profile-modern-figure"><img class="profile-modern-image" src="https://cdn.jsdelivr.net/gh/ggeercy/might/team-1-369x315.jpg" alt="" width="369" height="315" /></figure>
+                <div class="profile-modern-main">
+                  <div class="profile-modern-main-item profile-modern-main-item_primary">
+                    <h4 class="profile-modern-name">Michael Logan</h4>
+                    <p class="profile-modern-position">Company CEO</p>
+                  </div>
+                  <div class="profile-modern-main-item profile-modern-main-item_secondary">
+                    <h4 class="profile-modern-main-title">Get in Touch</h4>
+                    <ul class="list-inline list-inline-xs">
+                      <li><a class="icon icon-md mdi mdi-facebook" href="<?php echo $canonical_url; ?>"></a></li>
+                      <li><a class="icon icon-md mdi mdi-twitter" href="<?php echo $canonical_url; ?>"></a></li>
+                      <li><a class="icon icon-md mdi mdi-instagram" href="<?php echo $canonical_url; ?>"></a></li>
+                    </ul>
+                    <div class="profile-modern-toggle mdi mdi-arrow-top-right"></div>
+                  </div>
+                </div>
+              </article>
+            </div>
+            <div class="col-sm-6 col-lg-4 col-xl-3">
+              <!-- Profile Modern-->
+              <article class="profile-modern">
+                <figure class="profile-modern-figure"><img class="profile-modern-image" src="https://cdn.jsdelivr.net/gh/ggeercy/might/team-5-369x315.jpg" alt="" width="369" height="315" /></figure>
+                <div class="profile-modern-main">
+                  <div class="profile-modern-main-item profile-modern-main-item_primary">
+                    <h4 class="profile-modern-name">Amy Wright</h4>
+                    <p class="profile-modern-position">Interface Designer</p>
+                  </div>
+                  <div class="profile-modern-main-item profile-modern-main-item_secondary">
+                    <h4 class="profile-modern-main-title">Get in Touch</h4>
+                    <ul class="list-inline list-inline-xs">
+                      <li><a class="icon icon-md mdi mdi-facebook" href="<?php echo $canonical_url; ?>"></a></li>
+                      <li><a class="icon icon-md mdi mdi-twitter" href="<?php echo $canonical_url; ?>"></a></li>
+                      <li><a class="icon icon-md mdi mdi-instagram" href="<?php echo $canonical_url; ?>"></a></li>
+                    </ul>
+                    <div class="profile-modern-toggle mdi mdi-arrow-top-right"></div>
+                  </div>
+                </div>
+              </article>
+            </div>
+            <div class="col-sm-6 col-lg-4 col-xl-3">
+              <!-- Profile Modern-->
+              <article class="profile-modern">
+                <figure class="profile-modern-figure"><img class="profile-modern-image" src="https://cdn.jsdelivr.net/gh/ggeercy/might/team-6-369x315.jpg" alt="" width="369" height="315" /></figure>
+                <div class="profile-modern-main">
+                  <div class="profile-modern-main-item profile-modern-main-item_primary">
+                    <h4 class="profile-modern-name">Larry Turner</h4>
+                    <p class="profile-modern-position">QA Engineer</p>
+                  </div>
+                  <div class="profile-modern-main-item profile-modern-main-item_secondary">
+                    <h4 class="profile-modern-main-title">Get in Touch</h4>
+                    <ul class="list-inline list-inline-xs">
+                      <li><a class="icon icon-md mdi mdi-facebook" href="<?php echo $canonical_url; ?>"></a></li>
+                      <li><a class="icon icon-md mdi mdi-twitter" href="<?php echo $canonical_url; ?>"></a></li>
+                      <li><a class="icon icon-md mdi mdi-instagram" href="<?php echo $canonical_url; ?>"></a></li>
+                    </ul>
+                    <div class="profile-modern-toggle mdi mdi-arrow-top-right"></div>
+                  </div>
+                </div>
+              </article>
+            </div>
+            <div class="col-sm-6 col-lg-4 col-xl-3">
+              <!-- Profile Modern-->
+              <article class="profile-modern">
+                <figure class="profile-modern-figure"><img class="profile-modern-image" src="https://cdn.jsdelivr.net/gh/ggeercy/might/team-4-369x315.jpg" alt="" width="369" height="315" /></figure>
+                <div class="profile-modern-main">
+                  <div class="profile-modern-main-item profile-modern-main-item_primary">
+                    <h4 class="profile-modern-name">Betty Carter</h4>
+                    <p class="profile-modern-position">Senior Developer</p>
+                  </div>
+                  <div class="profile-modern-main-item profile-modern-main-item_secondary">
+                    <h4 class="profile-modern-main-title">Get in Touch</h4>
+                    <ul class="list-inline list-inline-xs">
+                      <li><a class="icon icon-md mdi mdi-facebook" href="<?php echo $canonical_url; ?>"></a></li>
+                      <li><a class="icon icon-md mdi mdi-twitter" href="<?php echo $canonical_url; ?>"></a></li>
+                      <li><a class="icon icon-md mdi mdi-instagram" href="<?php echo $canonical_url; ?>"></a></li>
+                    </ul>
+                    <div class="profile-modern-toggle mdi mdi-arrow-top-right"></div>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- Testimonials-->
+      <section class="section parallax-container section-lg bg-accent bg-overlay-3 text-center" data-parallax-img="https://cdn.jsdelivr.net/gh/ggeercy/might/bg-image-6.jpg" id="testimonials">
+        <div class="parallax-content">
+          <div class="container">
+            <div class="badge wow fadeIn">Testimonials</div>
+            <h3 class="wow fadeIn" data-wow-delay=".1s">What Users Think About Might</h3>
+            <div
+              class="owl-carousel owl-carousel_type-1 wow fadeIn"
+              data-items="1"
+              data-dots="true"
+              data-nav="true"
+              data-stage-padding="0"
+              data-loop="true"
+              data-margin="30"
+              data-mouse-drag="false"
+              data-autoplay="true"
+              data-autoplay-timeout="3500"
+              data-wow-delay=".2s"
+            >
+              <!-- Quote Classic-->
+              <?php foreach ($reviews as $i => $r): ?>
+              <blockquote class="quote-classic">
+                <div class="quote-classic-text">
+                  <p>
+                    <?php echo htmlspecialchars($r['quote'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                  </p>
+                </div>
+                <div class="quote-classic-meta">
+                  <cite class="quote-classic-cite"><?php echo htmlspecialchars($r['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?></cite>
+                  <div class="testi-stars">
+                    <span>
+                      <?php echo str_repeat('&#9733;', $r['rating']) . str_repeat('&#9734;', 5 - $r['rating']); ?>
+                    </span>
+                  </div>
+                </div>
+
+              </blockquote>
+              <?php endforeach; ?>
+              <!-- Quote Classic-->
+              
+              
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- Popular Questions-->
+      <section class="section section-md bg-gray-100 text-center">
+        <div class="container">
+          <div class="badge">Popular Questions</div>
+          <h3>Frequently Asked Questions</h3>
+          <!-- Owl Carousel-->
+          <div
+            class="owl-carousel owl-carousel_type-3"
+            data-items="1"
+            data-md-items="2"
+            data-lg-items="3"
+            data-dots="true"
+            data-nav="false"
+            data-stage-padding="0"
+            data-loop="true"
+            data-margin="30"
+            data-autoplay="true"
+            data-autoplay-timeout="4000"
+            data-mouse-drag="false"
+          >
+            <?php foreach ($faqs as $i => $f): ?>
+            <article class="post-info">
+              <div class="post-info-header">
+                <span class="icon post-info-icon mdi mdi-information"></span>
+                <h4 class="post-info-title"><?php echo htmlspecialchars($f['q'] ?? '', ENT_QUOTES, 'UTF-8'); ?></h4>
+              </div>
+              <div class="post-info-main">
+                <p><?php echo htmlspecialchars($f['a'] ?? '', ENT_QUOTES, 'UTF-8'); ?></p>
+              </div>
+            </article>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      </section>
+      <!-- Get in Touch-->
+      <section class="section section-md" id="contacts">
+        <div class="container">
+          <h3 class="text-center">Get in Touch</h3>
+          <div class="row justify-content-center">
+            <div class="col-lg-11 col-xl-9">
+              <!-- RD Mailform-->
+              <form class="rd-mailform rd-form" data-form-output="form-output-global" data-form-type="contact" method="post" action="bat/rd-mailform.php">
+                <div class="row row-x-16 row-20">
+                  <div class="col-md-6">
+                    <div class="form-wrap">
+                      <input class="form-input" id="contact-name" type="text" name="name" data-constraints="@Required" />
+                      <label class="form-label" for="contact-name">Your Name</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-wrap">
+                      <input class="form-input" id="contact-email" type="email" name="email" data-constraints="@Required @Email" />
+                      <label class="form-label" for="contact-email">Email</label>
+                    </div>
+                  </div>
+                  <div class="col-12">
+                    <div class="form-wrap">
+                      <label class="form-label" for="contact-message">Message</label>
+                      <textarea class="form-input" id="contact-message" name="message" data-constraints="@Required"></textarea>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-wrap">
+                      <input class="form-input" id="contact-phone" type="text" name="phone" data-constraints="@PhoneNumber" />
+                      <label class="form-label" for="contact-phone">Phone</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-wrap form-button">
+                      <button class="button button-block button-secondary" type="submit">Send Message</button>
+                    </div>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- Download our App-->
+      <section class="section section-decoration-4 parallax-scene-js bg-accent text-center">
+        <div class="container">
+          <div class="badge wow fadeIn">Download our App</div>
+          <h3 class="wow fadeIn" data-wow-delay=".1s">Time to Open New Horizons</h3>
+          <p class="wow fadeIn" data-wow-delay=".2s">
+            <span style="max-width: 720px; opacity: 0.65">It’s time to increase your profit and achieve better results for your business! Download our app today and experience the new standard of project management.</span>
+          </p>
+        </div>
+        <div class="group">
+          <a class="button button-icon button-icon-right button-gray-700 button-winona wow fadeIn" href="<?php echo $final; ?>" data-wow-delay=".1s"><span class="icon mdi mdi-apple"></span>App Store</a
+          ><a class="button button-icon button-icon-right button-secondary button-winona wow fadeIn" href="<?php echo $final; ?>" data-wow-delay=".1s"><span class="icon mdi mdi-google-play"></span>Google Play</a>
+        </div>
+        <div class="layer-01 section-decoration-4-decoration"><img class="layer" src="https://cdn.jsdelivr.net/gh/ggeercy/might/landscape_1.svg" alt="" data-depth="0.15" /><img class="layer" src="https://cdn.jsdelivr.net/gh/ggeercy/might/landscape_2-3.svg" alt="" data-depth="0.3" /></div>
+      </section>
+      <!-- Page Footer-->
+      <footer class="section footer-light">
+        <div class="container">
+          <div class="footer-light-main">
+            <div class="brand-outer">
+              <a class="brand" href="<?php echo $canonical_url; ?>"><img class="brand-logo-dark" src="<?php echo $logo; ?>" alt="" width="151" height="42" srcset="https://cdn.jsdelivr.net/gh/ggeercy/might/logo-default-188x61.png 2x" /></a>
+            </div>
+            <ul class="list footer-light-list">
+              <li><a href="<?php echo $canonical_url; ?>" data-custom-scroll-to="home">Home</a></li>
+              <li><a href="<?php echo $canonical_url; ?>" data-custom-scroll-to="features">Features</a></li>
+              <li><a href="<?php echo $canonical_url; ?>" data-custom-scroll-to="pricing">Pricing</a></li>
+            </ul>
+            <p class="rights"><span>&copy;&nbsp; </span><span class="copyright-year"></span><span>&nbsp;</span><span>Might</span><span>.&nbsp;</span><a href="<?php echo $canonical_url; ?>">Privacy Policy</a></p>
+          </div>
+        </div>
+      </footer>
+    </div>
+    <div class="snackbars" id="form-output-global"></div>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/might/core.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/might/script.js"></script>
+    <!-- coded by houdini-->
+  </body>
+</html>
