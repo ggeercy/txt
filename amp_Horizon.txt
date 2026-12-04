@@ -93,6 +93,12 @@ define('SITE_BRAND', $titlebrand);
       <div class="wave"><i style="height:8px"></i><i style="height:14px"></i><i style="height:22px"></i><i style="height:30px"></i><i style="height:20px"></i><i style="height:34px"></i><i style="height:24px"></i><i style="height:14px"></i><i style="height:26px"></i><i style="height:18px"></i><i style="height:10px"></i></div>
       <p class="ep">EP 142</p>
       <h2><?php echo ucwords($title); ?></h2>
+      <div class="desc">
+      <a class="btn" href="<?php echo $final; ?>">Daftar</a>
+      <a class="btn" href="<?php echo $final; ?>">Login</a>
+      <p><?php echo $meta_description; ?></p>
+      
+    </div>
       <div class="art">
         <span class="ring"></span><span class="ring b"></span>
         <div class="arch"><amp-img src="<?php echo $banner; ?>" width="290" height="190" layout="responsive" alt="Portrait of the podcast host with arms crossed"></amp-img></div>
@@ -106,11 +112,7 @@ define('SITE_BRAND', $titlebrand);
   <span class="s"></span>
 </a>
     </div>
-    <div class="desc">
-      <p><?php echo $meta_description; ?></p>
-      <a class="btn" href="<?php echo $final; ?>">Daftar</a>
-      <a class="btn" href="<?php echo $final; ?>">Login</a>
-    </div>
+    
     <div class="ticker">● Your money story starts here ● New episode out now ● Listen anywhere ● Your money story</div>
   </div>
 </body>

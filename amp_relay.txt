@@ -82,11 +82,12 @@ define('SITE_BRAND', $titlebrand);
           <img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" />
         </div>
       <h1 class="script"><?php echo $titlebrand; ?></h1>
+      <a class="btn" href="<?php echo $final; ?>">Daftar</a>
+      <a class="btn" href="<?php echo $final; ?>">Login</a>
       <div class="photo"><amp-img src="<?php echo $banner; ?>" width="290" height="190" layout="responsive" alt="Tote bag, backpack, water bottle and towel on a crowded beach"></amp-img></div>
       <h1 class="script"><?php echo ucwords($title); ?></h1>
       <p class="t"><?php echo $meta_description; ?></p>
-      <a class="btn" href="<?php echo $final; ?>">Daftar</a>
-      <a class="btn" href="<?php echo $final; ?>">Login</a>
+      
     </div>
     <div class="mid">
       <h4>Summer’s almost out, but the savings are in.</h4>

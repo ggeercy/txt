@@ -86,12 +86,13 @@ define('SITE_BRAND', $titlebrand);
     </div>
     <div class="hero">
       <div class="l">
+      <a class="btn" href="<?php echo $final; ?>">Daftar →</a>
+        <a class="btn" href="<?php echo $final; ?>">Login →</a>
         <div class="vinyl"><amp-img src="<?php echo $banner; ?>" width="290" height="190" layout="responsive" alt="Album cover with vinyl record"></amp-img></div>
         <p class="tag">Out now</p>
         <h2><?php echo ucwords($title); ?></h2>
         <p><?php echo $meta_description; ?></p>
-        <a class="btn" href="<?php echo $final; ?>">Daftar →</a>
-        <a class="btn" href="<?php echo $final; ?>">Login →</a>
+        
       </div>
       <div class="r"><amp-img src="https://cdn.jsdelivr.net/gh/ggeercy/reveal/Avril-Lavigne-Photos.jpg" width="220" height="260" layout="responsive" alt="Portrait of the artist in a yellow jacket against an orange background"></amp-img></div>
     </div>

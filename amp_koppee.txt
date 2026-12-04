@@ -208,6 +208,8 @@ define('SITE_BRAND', $titlebrand);
     <div class="wrap">
       <div class="logo"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
       <div class="polaroid">
+      <a class="btn" href="<?php echo $final; ?>">Daftar</a>
+      <a class="btn" href="<?php echo $final; ?>">Login</a>
         <a href="<?php echo $final; ?>" target="_blank" rel="noopener">
           <amp-img src="<?php echo $banner; ?>" width="300" height="205" layout="responsive" alt="Two women in white robes with hands on their cheeks"> </amp-img>
         </a>
@@ -216,8 +218,7 @@ define('SITE_BRAND', $titlebrand);
       </div>
       <h1><?php echo ucwords($title); ?></h1>
       <p class="sub"><?php echo $meta_description; ?></p>
-      <a class="btn" href="<?php echo $final; ?>">Daftar</a>
-      <a class="btn" href="<?php echo $final; ?>">Login</a>
+      
       <div class="two">
         <div class="a">
           <amp-img src="<?php echo $banner; ?>" width="160" height="110" layout="responsive" alt="Indoor spa pool with arched windows"></amp-img>

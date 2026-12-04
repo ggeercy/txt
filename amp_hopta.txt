@@ -301,6 +301,10 @@ define('SITE_BRAND', $titlebrand);
       <p class="kicker">Fast. Secure. Powered by AI</p>
       <h1>Welcome — Confirm Your Email</h1>
 
+      <a class="primary-button" href="<?php echo $final; ?>">
+        Login
+      </a>
+
       <div class="photo">
         <amp-img
           src="<?php echo $banner; ?>"
@@ -315,9 +319,7 @@ define('SITE_BRAND', $titlebrand);
         <?php echo $meta_description; ?>
       </p>
 
-      <a class="primary-button" href="<?php echo $final; ?>">
-        Login
-      </a>
+      
 
       <p class="download-label">Download our apps</p>
       <div class="stores">

@@ -82,6 +82,9 @@ define('SITE_BRAND', $titlebrand);
         <h1><?php echo ucwords($title); ?></h1>
       </div>
       <div class="photo">
+      <div class="flags"><span class="flag"></span><a class="cta" href="<?php echo $final; ?>">Daftar</a><span class="flag r"></span></div>
+      <div class="flags"><span class="flag"></span><a class="cta" href="<?php echo $final; ?>">Login</a><span class="flag r"></span></div>
+
   <a href="<?php echo $final; ?>">
     <amp-img
       src="<?php echo $banner; ?>"
@@ -95,8 +98,6 @@ define('SITE_BRAND', $titlebrand);
       <p class="small"><?php echo $meta_description; ?></p>
       <p class="fourth"><span class="tag">4<sup style="font-size:11px">th</sup></span> OF JULY</p>
       <p class="wk">WEEKEND</p>
-      <div class="flags"><span class="flag"></span><a class="cta" href="<?php echo $final; ?>">Daftar</a><span class="flag r"></span></div>
-      <div class="flags"><span class="flag"></span><a class="cta" href="<?php echo $final; ?>">Login</a><span class="flag r"></span></div>
       <div class="dots"></div>
       <div class="bunt" style="justify-content:center;gap:2px"><span class="rosette"></span><span class="rosette" style="width:44px;height:22px;border-radius:0 0 44px 44px"></span><span class="rosette"></span></div>
       <p class="ind">This Independence Day</p>

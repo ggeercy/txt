@@ -76,6 +76,8 @@ define('SITE_BRAND', $titlebrand);
         <div class="rainbow"></div>
         <div class="in">
           <h2><?php echo ucwords($title); ?></h2>
+          <a class="btn" href="<?php echo $final; ?>">Daftar</a>
+          <a class="btn" href="<?php echo $final; ?>">Login</a>
           <span class="tag">Pride Month Podcast</span>
 <div class="photo">
   <a href="<?php echo $final; ?>">
@@ -95,8 +97,7 @@ define('SITE_BRAND', $titlebrand);
         <div class="tx">
           <h2><?php echo ucwords($title); ?></h2>
           <p><?php echo $meta_description; ?></p>
-          <a class="btn" href="<?php echo $final; ?>">Daftar</a>
-          <a class="btn" href="<?php echo $final; ?>">Login</a>
+          
         </div>
         <div class="badge"></div>
       </div>
