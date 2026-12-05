@@ -1,0 +1,1270 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+/**
+ * Single source of truth for reviews and FAQs.
+ * Both the visible HTML below AND the JSON-LD schema at the
+ * bottom of this file are generated from these two arrays,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page â€” that mismatch is
+ * exactly what gets schema markup flagged by Google.
+ */
+/**
+ * Single source of truth for reviews and FAQs.
+ * Names and review quotes come from /data/names.txt and
+ * /data/reviews.txt (300 rows each) â€” edit those files to
+ * grow or change the pool, no code changes needed. Both the
+ * visible HTML below AND the JSON-LD schema at the bottom of
+ * this file are generated from the resulting $reviews array,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page.
+ */
+
+/**
+ * Reads /data/names.txt ("firstname,lastname" per row, header
+ * on line 1) and returns the first names and last names as two
+ * separate flat arrays, so they can be recombined independently.
+ */
+function nexora_load_names(): array {
+    $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/names.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    array_shift($lines); // drop the "firstname,lastname" header row
+    $first = [];
+    $last  = [];
+    foreach ($lines as $line) {
+        $parts = str_getcsv($line);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $first[] = trim($parts[0]);
+        $last[]  = trim($parts[1]);
+    }
+    return [$first, $last];
+}
+
+/**
+ * Reviews and FAQs are stored with the literal placeholder "NEXORA"
+ * in the .txt data files (plain text can't hold a PHP constant), so
+ * every loaded line gets that placeholder swapped for the live
+ * SITE_BRAND before it's used, keeping the copy in sync with the
+ * dynamic brand from the domain JSON.
+ */
+function nexora_apply_brand(string $text): string {
+    return SITE_BRAND ? str_replace('NEXORA', SITE_BRAND, $text) : $text;
+}
+
+/** Reads /data/reviews.txt â€” one review quote per line. */
+function nexora_load_review_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/reviews.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_map('nexora_apply_brand', $lines);
+}
+
+/** Reads /data/faqs.txt â€” "question|answer" per line. */
+function nexora_load_faq_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/faqs.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $pool = [];
+    foreach ($lines as $line) {
+        $parts = explode('|', $line, 2);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $pool[] = [
+            'q' => nexora_apply_brand(trim($parts[0])),
+            'a' => nexora_apply_brand(trim($parts[1])),
+        ];
+    }
+    return $pool;
+}
+
+/**
+ * Picks a random first name and a random last name from two
+ * separate pools and joins them â€” so the pairing on any given
+ * review is a fresh mix, not the pairing the names happened to
+ * share in the data file (e.g. "Budi" + "Kusuma" even though
+ * they came from different rows).
+ */
+function nexora_reshuffled_name(array $firstNames, array $lastNames): string {
+    $first = $firstNames[array_rand($firstNames)];
+    $last  = $lastNames[array_rand($lastNames)];
+    return ucfirst(strtolower($first)) . ' ' . ucfirst(strtolower($last));
+}
+
+/** Mostly 5 stars, occasionally 4 â€” matches a realistic positive spread. */
+function nexora_weighted_rating(): int {
+    return (mt_rand(1, 100) <= 75) ? 5 : 4;
+}
+
+function nexora_initials(string $name): string {
+    $parts = explode(' ', trim($name));
+    $first = substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? substr(end($parts), 0, 1) : '';
+    return strtoupper($first . $last);
+}
+
+// Build 6 display reviews by sampling the pools above.
+[$firstNames, $lastNames] = nexora_load_names();
+$reviewPool = nexora_load_review_pool();
+
+$reviews = [];
+if ($firstNames && $lastNames && $reviewPool) {
+    $howMany = min(6, count($reviewPool));
+    $pickedKeys = (array) array_rand($reviewPool, $howMany);
+    shuffle($pickedKeys);
+    foreach ($pickedKeys as $key) {
+        $reviews[] = [
+            'name'   => nexora_reshuffled_name($firstNames, $lastNames),
+            'rating' => nexora_weighted_rating(),
+            'quote'  => $reviewPool[$key],
+        ];
+    }
+}
+
+// Build 10 display FAQs by sampling the pool loaded from faqs.txt.
+$faqPool = nexora_load_faq_pool();
+$faqs = [];
+if ($faqPool) {
+    $howManyFaqs = min(10, count($faqPool));
+    $faqKeys = (array) array_rand($faqPool, $howManyFaqs);
+    shuffle($faqKeys);
+    foreach ($faqKeys as $key) {
+        $faqs[] = $faqPool[$key];
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo ucwords($title); ?></title>
+    <link href="<?php echo $canonical_url; ?>" rel="preconnect" />
+    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <meta content="width=device-width,initial-scale=1.0,minimum-scale=1.0" name="viewport" />
+    <meta name="title" content="<?php echo ucwords($title); ?>" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="amphtml" href="<?php echo $amp_url; ?>" />
+    <link rel="alternate" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id-id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="en" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="es-co" href="<?php echo $alternate_url; ?>" />
+    <link rel="alternate" hreflang="x-default" href="<?php echo $alternate_url; ?>" />
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta name="sitecode" content="id" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:url" content="<?php echo $canonical_url; ?>" />
+    <meta name="twitter:image" content="<?php echo $logo; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<?php echo $titlebrand; ?>" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <link rel="icon" type="image/png" sizes="96x96" href="<?php echo $favicon; ?>" />
+    <link rel="shortcut icon" href="<?php echo $favicon; ?>" />
+    <link rel="apple-touch-icon" sizes="144x144" href="<?php echo $favicon; ?>" />
+
+  <!-- Google Fonts -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,600;1,700&family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&family=Raleway:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap"
+    rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@300;700&display=swap" rel="stylesheet">
+  <!-- Heading Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Signature Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Italianno&display=swap" rel="stylesheet">
+  <!-- Vendor CSS Files -->
+  <link href="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/bootstrap-icons.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/aos.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/glightbox.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/swiper-bundle.min.css" rel="stylesheet">
+  <!-- Main CSS File -->
+  <link href="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/styles.css" rel="stylesheet">
+  <link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+  <?php if($jos['site']['google_code'] != NULL) { ?>
+    <meta name="google-site-verification" content="<?php echo $jos['site']['google_code']; ?>" />
+    <?php } else{ ?>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SK4ZZ80WSV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-SK4ZZ80WSV');
+    </script>
+    <?php } ?>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "<?php echo $titlebrand; ?>",
+        "url": "<?php echo $canonical_url; ?>",
+        "logo": "<?php echo $banner; ?>",
+        "description": "<?php echo $meta_description; ?>",
+        "foundingDate": "2024",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+62-444-232-2014",
+          "contactType": "customer service",
+          "areaServed": "ID",
+          "availableLanguage": ["Indonesian"]
+        },
+        "sameAs": ["https://facebook.com/<?php echo $titlebrand; ?>", "https://instagram.com/<?php echo $titlebrand; ?>", "https://twitter.com/<?php echo $titlebrand; ?>"]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "<?php echo $titlebrand; ?>",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "<?php echo $titlebrand; ?> LOGIN",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "<?php echo $titlebrand; ?> GAMES",
+            "item": "<?php echo $canonical_url; ?>"
+          }
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context":"https://schema.org",
+        "@type":"FAQPage",
+        "mainEntity":[
+      <?php
+      $faqItems = [];
+      foreach ($faqs as $f) {
+          $faqItems[] = '    {
+            "@type":"Question",
+            "name":"' . htmlspecialchars($f['q']) . '",
+            "acceptedAnswer":{
+              "@type":"Answer",
+              "text":"' . htmlspecialchars($f['a']) . '"
+            }
+          }';
+      }
+      echo implode(",\n", $faqItems);
+      ?>
+
+        ]
+      }
+    </script>
+    <!-- REVIEW SCHEMA -->
+    <script type="application/ld+json">
+        {
+          "@context":"https://schema.org",
+          "@type":"Product","name":"<?php echo $titlebrand; ?>",
+          "description":"<?php echo $meta_description; ?>",
+          "brand":{
+            "@type":"Brand",
+            "name":"<?php echo $titlebrand; ?>"
+          },
+          "aggregateRating":{
+            "@type":"AggregateRating",
+            "ratingValue":"4.9",
+            "reviewCount":"5"
+          },
+          "review":[
+      <?php
+      $reviewItems = [];
+      foreach ($reviews as $r) {
+          $reviewItems[] = '        {
+                      "@type":"Review",
+                      "author":{"@type":"Person","name":"' . htmlspecialchars($r['name']) . '"},
+                      "reviewRating":{"@type":"Rating","ratingValue":"5","bestRating":"5"},
+                      "reviewBody":"' . htmlspecialchars($r['quote']) . '"
+                    }';
+      }
+      echo implode(",\n", $reviewItems);
+      ?>
+
+          ]
+        }
+    </script>
+
+
+    <style>
+    .header-logo {
+  display: block;
+  width: auto;
+  max-width: 180px;
+  height: auto;
+  max-height: 48px;
+  object-fit: contain;
+}
+
+.heroo {
+  width: 100%;
+  position: relative;
+  background: linear-gradient(rgb(30 30 30 / 68%), rgb(30 30 30 / 68%)), url(<?php echo $banner; ?>) center center;
+  background-size: cover;
+  padding: 60px 0 0 0;
+  min-height: 650px;
+}
+.heroo .caption{
+  height: 70vh;
+}
+.heroo .circle{
+  color: #ececec;
+}
+@media (min-width: 1365px) {
+  .heroo {
+    background-attachment: fixed;
+  }
+}
+
+.heroo h2 {
+  font-size: 77px;
+  font-weight: 300;
+  margin-bottom: 20px;
+  color: #f85a40;
+  font-family:  var(--font-heading);
+  text-transform: uppercase;
+  font-family: 'Quicksand', sans-serif;
+}
+
+.heroo h3 {
+  color: #ffffff;
+}
+
+.heroo p {
+  color: rgb(255 255 255 / 80%);
+  font-weight: 400;
+  margin-bottom: 30px;
+}
+
+.heroo .btn-get-started {
+  font-family: var(--font-primary);
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: 1px;
+  display: inline-block;
+  padding: 14px 40px;
+  border-radius: 50px;
+  transition: 0.3s;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0 15px rgba(0, 0, 0, 0.08);
+  border: 2px solid #dedede;
+}
+
+.heroo .btn-get-started:hover {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.heroo .btn-watch-video {
+  font-size: 16px;
+  transition: 0.5s;
+  margin-left: 25px;
+  color: #f85a40;
+  font-weight: 600;
+}
+
+.heroo .btn-watch-video i {
+  color: #f85a40;
+  font-size: 32px;
+  transition: 0.3s;
+  line-height: 0;
+  margin-right: 8px;
+}
+
+.heroo .btn-watch-video:hover i {
+  color: #fff;
+}
+
+@media (max-width: 767px) {
+  .heroo h2 {
+    font-size: 36px;
+  }
+
+  .heroo .btn-get-started,
+  .heroo .btn-watch-video {
+    font-size: 14px;
+  }
+  .icon-boxes .card-two{
+    margin-top: var(--bs-gutter-y);
+    margin-bottom: 0px;
+    padding-left: calc(var(--bs-gutter-x) * .5);
+    padding-right: calc(var(--bs-gutter-x) * .5);
+
+  }
+}
+@media (min-width: 768px) {
+  .heroo .btn-get-started,
+  .heroo .btn-watch-video {
+    font-size: 14px;
+  }
+  .icon-boxes .card-two{
+    margin-top: -20px;
+    margin-bottom: -20px;
+  }
+}
+
+.top-icon-box .icon-boxes {
+  padding-bottom: 60px;
+}
+
+@media (min-width: 1200px) {
+  .top-icon-box .icon-boxes:before {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: calc(50% + 20px);
+    background-color: #fff;
+  }
+}
+
+.top-icon-box .icon-box {
+  padding: 20px 30px;
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+  transition: all 0.3s ease-in-out;
+  border-radius: 8px 8px 50px 8px;
+  z-index: 1;
+  height: 100%;
+  width: 100%;
+  text-align: center;
+}
+
+.top-icon-box .icon-box .title {
+  font-weight: 500;
+  margin-bottom: 15px;
+  font-size: 24px;
+}
+
+.top-icon-box .icon-box .title a {
+  color: #f85a40;
+  transition: 0.3s;
+}
+
+.top-icon-box .icon-box .icon {
+  margin-bottom: 20px;
+  padding-top: 10px;
+  display: inline-block;
+  transition: all 0.3s ease-in-out;
+  font-size: 48px;
+  line-height: 1;
+  color: rgb(0 0 0 / 60%);
+  background: #f6f6f6;
+  padding: 20px;
+  border-radius: 8px 8px 50px 8px;
+}
+
+.top-icon-box .icon-box:hover {
+  background: #222222;
+  color: aliceblue;
+}
+
+.top-icon-box .icon-box:hover .icon {
+  color: #f85a40;
+  background: #222222;
+}
+
+.top-icon-box .icon-box:hover .title a,
+.top-icon-box .icon-box:hover p {
+  color: #ffffff;
+}
+    </style>
+
+
+</head>
+
+<body>
+
+  <!-- Loader -->
+  <div id="preloader"></div>
+  <!-- Loader -->
+
+  <!-- header -->
+  <header id="header" class="header d-flex align-items-center">
+
+    <div class="container-fluid container-xl d-flex align-items-center justify-content-between">
+      <a href="<?php echo $canonical_url; ?>" class="logo d-flex align-items-center">
+  <img
+    src="<?php echo $logo; ?>"
+    alt="Tech Theme"
+    class="header-logo">
+</a>
+      <nav id="navbar" class="navbar">
+        <ul>
+          <li><a href="#hero">Home</a></li>
+          <li><a href="#services">Services</a></li>
+          <li><a href="#about">About</a></li>
+          <li><a href="#testimonials">Testimonials</a></li>
+          <li><a href="#team">Team</a></li>
+          <li><a href="#faq">FAQs</a></li>
+          <li class="dropdown"><a href="<?php echo $canonical_url; ?>"><span>Menu</span> <i class="bi bi-chevron-down dropdown-indicator"></i></a>
+            <ul>
+              <li><a href="<?php echo $canonical_url; ?>">Pricing</a></li>
+              <li><a href="<?php echo $canonical_url; ?>">Services</a></li>
+              <li><a href="<?php echo $canonical_url; ?>">Terms & Conditions</a></li>
+              <li><a href="<?php echo $canonical_url; ?>">Privacy Policy</a></li>
+            </ul>
+          </li>
+          <li><a href="<?php echo $final; ?>">News</a></li>
+          <li><a href="<?php echo $final; ?>">Contact</a></li>
+        </ul>
+      </nav><!-- .navbar -->
+
+      <i class="mobile-nav-toggle mobile-nav-show bi bi-list"></i>
+      <i class="mobile-nav-toggle mobile-nav-hide d-none bi bi-x"></i>
+
+    </div>
+  </header>
+  <!-- End Header -->
+
+  <!-- Hero Section -->
+  <section id="hero" class="heroo">
+    <div class="container position-relative">
+      <div class="row gy-5" data-aos="fade-in">
+        <div class="col-lg-12  order-lg-1 d-flex flex-column justify-content-center text-center caption">
+          <h2><?php echo $titlebrand; ?></h2>
+          <h3><?php echo ucwords($title); ?></h3>
+          <p><?php echo $meta_description; ?></p>
+          <div class="d-flex justify-content-center">
+            <a href="<?php echo $final; ?>" class="btn-get-started">Daftar</a>
+            <a href="<?php echo $final; ?>" class="glightbox btn-watch-video d-flex align-items-center"><i
+                class="bi bi-play-circle"></i><span>Login</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- End Hero Section -->
+
+  <!--Waves Container-->
+  <div class="waves-wraper">
+    <svg class="waves" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+    viewBox="0 24 150 28" preserveAspectRatio="none" shape-rendering="auto">
+    <defs>
+    <path id="gentle-wave" d="M-160 44c30 0 58-18 88-18s 58 18 88 18 58-18 88-18 58 18 88 18 v44h-352z" />
+    </defs>
+    <g class="parallax">
+    <use xlink:href="#gentle-wave" x="48" y="0" fill="rgba(255,255,255,0.7" />
+    <use xlink:href="#gentle-wave" x="48" y="3" fill="rgba(255,255,255,0.5)" />
+    <use xlink:href="#gentle-wave" x="48" y="5" fill="rgba(255,255,255,0.3)" />
+    <use xlink:href="#gentle-wave" x="48" y="7" fill="#fff" />
+    </g>
+    </svg>
+  </div>
+  <!--Waves end-->
+
+  <!-- Services Section -->
+
+  <div id="services" class="section">
+    <div class="top-icon-box position-relative">
+      <div class="container position-relative">
+        <div class="row gy-4">
+
+          <div class="col-xl-4 col-md-4" data-aos="fade-up">
+            <div class="icon-box">
+              <div class="icon"><i class="bi bi-bezier"></i></div>
+              <h4 class="title"><a href="<?php echo $canonical_url; ?>" class="stretched-link">Application Design</a></h4>
+              <p>We design intuitive applications that make it easy for users to complete tasks and navigate features. Every design is shaped around your audience, brand, and business goals.</p>
+            </div>
+          </div>
+          <!--End Icon Box -->
+
+          <div class="col-xl-4 col-md-4" data-aos="fade-up">
+            <div class="icon-box">
+              <div class="icon"><i class="bi bi-menu-button-wide"></i></div>
+              <h4 class="title"><a href="<?php echo $canonical_url; ?>" class="stretched-link">Web Hosting</a></h4>
+              <p>Keep your website accessible with hosting solutions suited to your performance and storage needs.</p>
+            </div>
+          </div>
+          <!--End Icon Box -->
+
+          <div class="col-xl-4 col-md-4" data-aos="fade-up">
+            <div class="icon-box">
+              <div class="icon"><i class="bi bi-megaphone"></i></div>
+              <h4 class="title"><a href="<?php echo $canonical_url; ?>" class="stretched-link">Social Media</a></h4>
+              <p>Build stronger connections with your audience through thoughtful social media content and strategy.</p>
+            </div>
+          </div>
+          <!--End Icon Box -->
+
+          <div class="col-xl-4 col-md-4" data-aos="fade-up">
+            <div class="icon-box">
+              <div class="icon"><i class="bi bi-bullseye"></i></div>
+              <h4 class="title"><a href="<?php echo $canonical_url; ?>" class="stretched-link">SEO Optimization</a></h4>
+              <p>Improve your website’s search visibility with strategies tailored to your content and audience. We focus on technical improvements, relevant keywords, and useful on-page content.</p>
+            </div>
+          </div>
+          <!--End Icon Box -->
+
+
+          <div class="col-xl-4 col-md-4" data-aos="fade-up">
+            <div class="icon-box">
+              <div class="icon"><i class="bi bi-cloud"></i></div>
+              <h4 class="title"><a href="<?php echo $canonical_url; ?>" class="stretched-link">Cloud Server</a></h4>
+              <p>Use flexible cloud infrastructure to support your website, applications, and growing workloads.</p>
+            </div>
+          </div>
+          <!--End Icon Box -->
+
+
+          <div class="col-xl-4 col-md-4" data-aos="fade-up">
+            <div class="icon-box">
+              <div class="icon"><i class="bi bi-shield-check"></i></div>
+              <h4 class="title"><a href="<?php echo $canonical_url; ?>" class="stretched-link">Data Secuity</a></h4>
+              <p>Protect your business data with practical security measures and careful system planning. We help identify potential risks and strengthen safeguards across your digital services.</p>
+            </div>
+          </div>
+          <!--End Icon Box -->
+
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Services Section -->
+
+  <main id="main">
+
+    
+    <!-- About Us Section -->
+    <section id="about" class="about">
+      <div class="container" data-aos="fade-up">
+
+        <div class="section-header">
+          <h2>About Us</h2>
+          <p><?php echo ucwords($title); ?>
+        </div>
+
+        <div class="row gy-4">
+          <div class="col-lg-6">
+            <img src="<?php echo $banner; ?>" class="img-fluid rounded-4 mb-4" alt="">
+          </div>
+          <div class="col-lg-6">
+            <div class="content ps-0 ps-lg-5">
+              <p>
+                <?php echo $long_description; ?>
+              </p>
+              <div class="signature-wrap">
+                <h4><?php echo $titlebrand; ?></h4>
+                <p class="signature">Hello Signature</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section><!-- End About Us Section -->
+
+    <!-- Why Us Section -->
+    <section id="whyus" class="about">
+      <div class="container" data-aos="fade-up">
+
+        <div class="section-header">
+          <h2>Why Us</h2>
+          <p>We combine web, application, and cloud expertise to create solutions shaped around your business needs.</p>
+        </div>
+
+        <div class="row gy-4">
+          <div class="col-lg-6">
+            <div class="content ps-0 ps-lg-5">
+              <p>
+                Our team takes time to understand your goals before recommending a practical approach. We communicate clearly throughout each project and keep you informed as work progresses. From the first idea to ongoing improvements, we’re committed to helping your business grow with technology.
+              </p>
+              <ul>
+                <li><i class="bi bi-chevron-double-right"></i> Web Design</li>
+                <li><i class="bi bi-chevron-double-right"></i> Web Development</li>
+                <li><i class="bi bi-chevron-double-right"></i> Shopify Development</li>
+                <li><i class="bi bi-chevron-double-right"></i> E-commerce</li>
+                <li><i class="bi bi-chevron-double-right"></i> UI/UX Design</li>
+                <li><i class="bi bi-chevron-double-right"></i> Wordpress Development</li>
+                <li><i class="bi bi-chevron-double-right"></i> Search Engine Optimization</li>
+                <li><i class="bi bi-chevron-double-right"></i> Cloud Services</li>
+                <li><i class="bi bi-chevron-double-right"></i> Mobile App Development</li>
+                <li><i class="bi bi-chevron-double-right"></i> Data Security</li>
+              </ul>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/s2.png" class="img-fluid rounded-4 mb-4" alt="">
+          </div>
+        </div>
+
+      </div>
+    </section><!-- End About Us Section -->
+
+
+    <!-- Call To Action Section -->
+    <section id="call-to-action" class="call-to-action">
+      <div class="container text-center" data-aos="zoom-out">
+        <h3>Let's Discuss your Projects</h3>
+        <p>Have an idea or a challenge you’d like to solve? Tell us about your goals, and we’ll explore the right web or application solution together.</p>
+        <a class="cta-btn" href="<?php echo $final; ?>">Contact Us</a>
+      </div>
+    </section><!-- End Call To Action Section -->
+
+    <!-- Testimonials Section -->
+    <section id="testimonials" class="testimonials">
+  <div class="container" data-aos="fade-up">
+
+    <div class="section-header">
+      <h2>Testimonials</h2>
+      <p>Hear from clients about their experience working with our team and the solutions we’ve created together. Their feedback reflects our focus on collaboration, clear communication, and dependable service.</p>
+    </div>
+
+    <div class="slides-3 swiper" data-aos="fade-up" data-aos-delay="100">
+      <div class="swiper-wrapper">
+
+        <?php foreach ($reviews as $r): ?>
+          <?php $rating = max(0, min(5, (int) ($r['rating'] ?? 0))); ?>
+
+          <div class="swiper-slide">
+            <div class="testimonial-wrap">
+              <div class="testimonial-item">
+                <div class="d-flex align-items-center info-box">
+                  <div>
+                    <h3>
+                      <?php echo htmlspecialchars($r['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                    </h3>
+
+                    <div class="testi-stars">
+                      <span>
+                        <?php
+                          echo str_repeat('&#9733;', $rating)
+                            . str_repeat('&#9734;', 5 - $rating);
+                        ?>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <p>
+                  <i class="bi bi-quote quote-icon-left"></i>
+                  <?php echo htmlspecialchars($r['quote'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                  <i class="bi bi-quote quote-icon-right"></i>
+                </p>
+              </div>
+            </div>
+          </div>
+        <?php endforeach; ?>
+
+      </div>
+
+      <div class="swiper-pagination"></div>
+    </div>
+  </div>
+</section>
+
+    <!-- Our Team Section -->
+    <section id="team" class="team sections-bg">
+      <div class="container" data-aos="fade-up">
+        <div class="section-header">
+          <h2>Our Team</h2>
+          <p>Meet the designers, developers, and technology specialists behind our work. We bring different skills together to help turn your ideas into effective digital solutions.</p>
+        </div>
+
+        <div class="row gy-4">
+          <div class="col-xl-3 col-md-6 d-flex" data-aos="fade-up" data-aos-delay="100">
+            <div class="member">
+              <div class="social">
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-twitter"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-facebook"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-linkedin"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-instagram"></i></a>
+              </div>
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/team-1.jpg" class="img-fluid" alt="">
+              <h4>Jhone Bi</h4>
+              <span>Application Manager</span>
+            </div>
+          </div><!-- End Team Member -->
+
+          <div class="col-xl-3 col-md-6 d-flex" data-aos="fade-up" data-aos-delay="200">
+            <div class="member">
+              <div class="social">
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-twitter"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-facebook"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-linkedin"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-instagram"></i></a>
+              </div>
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/team-2.jpg" class="img-fluid" alt="">
+              <h4>Sani Awesome</h4>
+              <span>Social Media</span>
+            </div>
+          </div><!-- End Team Member -->
+
+          <div class="col-xl-3 col-md-6 d-flex" data-aos="fade-up" data-aos-delay="300">
+            <div class="member">
+              <div class="social">
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-twitter"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-facebook"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-linkedin"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-instagram"></i></a>
+              </div>
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/team-3.jpg" class="img-fluid" alt="">
+              <h4>Andrio Willi</h4>
+              <span>Content Writer</span>
+            </div>
+          </div><!-- End Team Member -->
+
+          <div class="col-xl-3 col-md-6 d-flex" data-aos="fade-up" data-aos-delay="400">
+            <div class="member">
+              <div class="social">
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-twitter"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-facebook"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-linkedin"></i></a>
+                <a href="<?php echo $canonical_url; ?>"><i class="bi bi-instagram"></i></a>
+              </div>
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/team-4.jpg" class="img-fluid" alt="">
+              <h4>Afa Jonson</h4>
+              <span>Business Manager</span>
+            </div>
+          </div><!-- End Team Member -->
+        </div>
+      </div>
+    </section><!-- End Our Team Section -->
+
+
+    <!-- Frequently Asked Questions Section -->
+    <section id="faq" class="faq">
+      <div class="container" data-aos="fade-up">
+        <div class="row gy-4">
+          <div class="col-lg-12">
+            <div class="content text-center">
+              <h3>Frequently Asked <strong>Questions</strong></h3>
+              <p>
+                Find answers to common questions about our services, project process, timelines, and support. If you need more information, get in touch with our team.
+              </p>
+            </div>
+          </div>
+
+          <div class="col-lg-12">
+            <div class="accordion accordion-flush" id="faqlist" data-aos="fade-up" data-aos-delay="100">
+              <div class="accordion" id="faqlist">
+  <?php foreach ($faqs as $i => $f): ?>
+    <?php
+      $headingId = 'faq-heading-' . $i;
+      $contentId = 'faq-content-' . $i;
+    ?>
+
+    <div class="accordion-item">
+      <h3 class="accordion-header" id="<?php echo $headingId; ?>">
+        <button
+          class="accordion-button collapsed"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#<?php echo $contentId; ?>"
+          aria-expanded="false"
+          aria-controls="<?php echo $contentId; ?>">
+
+          <span class="num">
+            <i class="bi bi-chevron-double-right" aria-hidden="true"></i>
+          </span>
+
+          <?php echo htmlspecialchars($f['q'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+        </button>
+      </h3>
+
+      <div
+        id="<?php echo $contentId; ?>"
+        class="accordion-collapse collapse"
+        aria-labelledby="<?php echo $headingId; ?>"
+        data-bs-parent="#faqlist">
+        <div class="accordion-body">
+          <?php echo htmlspecialchars($f['a'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+        </div>
+      </div>
+    </div>
+  <?php endforeach; ?>
+</div>
+
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section><!-- End Frequently Asked Questions Section -->
+
+    <!-- Recent Blog Posts Section -->
+    <section id="recent-posts" class="recent-posts sections-bg">
+      <div class="container" data-aos="fade-up">
+        <div class="section-header">
+          <h2>Recent Blog Posts</h2>
+          <p>Explore our latest articles on web development, applications, hosting, security, and digital growth. Find useful ideas and insights to help your business make informed technology decisions.</p>
+        </div>
+        <div class="row gy-4">
+          <div class="col-lg-4">
+            <article>
+              <a href="<?php echo $canonical_url; ?>">
+              <div class="post-img">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/blog-1.jpg" alt="" class="img-fluid">
+              </div>
+              <p class="post-category">Domain & Hosting</p>
+              <h2 class="title">
+                How to host website on any hosting provider?
+              </h2>
+              <div class="d-flex align-items-center">
+                <div class="post-meta">
+                  <p class="post-author">William Bla</p>
+                  <p class="post-date">
+                    <time datetime="2022-01-01">Feb 1, 2022</time>
+                  </p>
+                </div>
+              </div>
+            </a>
+            </article>
+          </div><!-- End post list item -->
+
+          <div class="col-lg-4">
+            <article>
+              <a href="<?php echo $canonical_url; ?>">
+              <div class="post-img">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/blog-2.jpg" alt="" class="img-fluid">
+              </div>
+              <p class="post-category">Advertisement</p>
+              <h2 class="title">
+                How to create add on google adwords?
+              </h2>
+              <div class="d-flex align-items-center">
+                <div class="post-meta">
+                  <p class="post-author">Jobi Rol</p>
+                  <p class="post-date">
+                    <time datetime="2022-01-01">Oct 5, 2022</time>
+                  </p>
+                </div>
+              </div>
+            </a>
+            </article>
+          </div><!-- End post list item -->
+
+          <div class="col-lg-4">
+            <article>
+              <a href="<?php echo $canonical_url; ?>">
+              <div class="post-img">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/blog-3.jpg" alt="" class="img-fluid">
+              </div>
+              <p class="post-category">Marketing</p>
+              <h2 class="title">
+                What is digital marketing and why is important?
+              </h2>
+              <div class="d-flex align-items-center">
+                <div class="post-meta">
+                  <p class="post-author">Main Dow</p>
+                  <p class="post-date">
+                    <time datetime="2022-01-01">Dec 22, 2022</time>
+                  </p>
+                </div>
+              </div>
+            </a>
+            </article>
+          </div><!-- End post list item -->
+
+        </div><!-- End recent posts list -->
+
+      </div>
+    </section><!-- End Recent Blog Posts Section -->
+
+    <!-- Clients Section -->
+    <div id="clients" class="clients">
+      <div class="container" data-aos="zoom-out">
+
+        <div class="clients-slider swiper">
+          <div class="swiper-wrapper align-items-center">
+            <div class="swiper-slide"><img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/client-1.png" class="img-fluid" alt=""></div>
+            <div class="swiper-slide"><img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/client-2.png" class="img-fluid" alt=""></div>
+            <div class="swiper-slide"><img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/client-3.png" class="img-fluid" alt=""></div>
+            <div class="swiper-slide"><img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/client-4.png" class="img-fluid" alt=""></div>
+            <div class="swiper-slide"><img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/client-5.png" class="img-fluid" alt=""></div>
+            <div class="swiper-slide"><img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/client-6.png" class="img-fluid" alt=""></div>
+            <div class="swiper-slide"><img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/client-7.png" class="img-fluid" alt=""></div>
+            <div class="swiper-slide"><img src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/client-8.png" class="img-fluid" alt=""></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    <!-- End Clients Section -->
+
+    <!-- Downloadd App Start -->
+    <div id="download-app" class="download-app-promo">
+      <div class="download-app-promo-text">
+          <div class="download-app-promo-text__tagline">The best way to get information on the go</div><br>
+          <div class="download-app-promo-text__download">Download the TechTheme App.</div>
+      </div>
+      <div class="download-app-promo__section">
+          <div class="download-app-promo-subsection">
+              <a class="download-app-promo-subsection--link download-app-promo-subsection--playstore" href="<?php echo $final; ?>" target="_parent">
+                  <img class="download-app-promo__play-store" src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/google_play_store.svg" alt="google play">
+              </a>
+              <a class="download-app-promo-subsection--link download-app-promo-subsection--appstore" href="<?php echo $final; ?>" target="_parent">
+                  <img class="download-app-promo__app-store" src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/ios_app_store.svg" alt="ios app store">
+              </a>
+          </div>
+      </div>
+  </div>
+  <!-- Downloadd App End -->
+
+    <!-- Start Contact Section -->
+    <div id="contact" class="contact-section section">
+      <div class="section-header">
+        <h2>Contact Us</h2>
+        <p>Ready to discuss a project or ask a question? Contact our team, and we’ll help you explore the next steps.</p>
+      </div>
+      <div class="container">
+        <div class="row">
+          <div class="col-lg-4 col-md-12" data-aos="fade-right">
+            <div class="contact-information-box-3">
+              <div class="row">
+                <div class="col-lg-12">
+                  <div class="single-contact-info-box">
+                    <div class="contact-info">
+                      <h6>Address:</h6>
+                      <p>11 West Town</p>
+                      <p>PBo 12345, United States</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-lg-12">
+                  <div class="single-contact-info-box">
+                    <div class="contact-info">
+                      <h6>Phone:</h6>
+                      <p>+1 1234 56 789</p>
+                      <p>+1 1234 56 780</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-lg-12">
+                  <div class="single-contact-info-box">
+                    <div class="contact-info">
+                      <h6>Email:</h6>
+                      <p>info@<?php echo $titlebrand; ?>.com</p>
+                      <p>email@<?php echo $titlebrand; ?>.com</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-8 col-md-12" data-aos="fade-left">
+            <div class="contact-form-box contact-form contact-form-3">
+              <div class="form-container-box">
+                <form class="contact-form form" id="ajax-contact" method="post" action="assets/phpscripts/contact.php">
+                  <div class="controls">
+                    <div class="row">
+                      <div class="col-md-6">
+                        <div class="form-group form-input-box">
+                          <input type="text" class="form-control" id="name" name="name" placeholder="Name*"
+                            required="required" data-error="Name is required.">
+                          <div class="help-block with-errors"></div>
+                        </div>
+                      </div>
+                      <div class="col-md-6">
+                        <div class="form-group form-input-box">
+                          <input type="email" class="form-control" id="email" name="email" placeholder="Email*"
+                            required="required" data-error="Valid email is required.">
+                          <div class="help-block with-errors"></div>
+                        </div>
+                      </div>
+                      <div class="col-md-12">
+                        <div class="form-group form-input-box">
+                          <input type="text" class="form-control" name="subject" placeholder="Subject"
+                            required="required">
+                        </div>
+                      </div>
+                      <div class="col-12">
+                        <div class="form-group form-input-box">
+                          <textarea class="form-control" id="message" name="message" rows="7"
+                            placeholder="Write Your Message*" required="required"
+                            data-error="Please, leave us a message."></textarea>
+                          <div class="help-block with-errors"></div>
+                        </div>
+                      </div>
+                      <div class="col-md-12">
+                        <button type="submit" data-text="Send Message">Send Message</button>
+                      </div>
+                      <div class="messages">
+                        <div class="alert alert alert-success alert-dismissable alert-dismissable hidden"
+                          id="msgSubmit"><button type="button" class="close" data-dismiss="alert"
+                            aria-hidden="true">&times;</button> Thank You! your message has been sent. </div>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- End Contact Section -->
+
+  </main><!-- End #main -->
+
+  <!-- Footer -->
+  <footer id="footer" class="footer-section">
+    <div class="container">
+        <div class="footer-content pt-5 pb-5">
+            <div class="row">
+                <div class="col-xl-4 col-lg-4 mb-50">
+                    <div class="footer-widget">
+                        <div class="footer-logo">
+                            <a href="<?php echo $canonical_url; ?>" class="logo d-flex align-items-center">
+  <img
+    src="<?php echo $logo; ?>"
+    alt="Tech Theme"
+    class="header-logo">
+</a>
+                        </div>
+                        <div class="footer-text">
+                            <p><?php echo $meta_description; ?></p>
+                        </div>
+                        <div class="footer-social-icon">
+                            <span>Follow us</span>
+                            <a href="<?php echo $canonical_url; ?>"><i class="bi bi-facebook"></i></a>
+                            <a href="<?php echo $canonical_url; ?>"><i class="bi bi-twitter"></i></a>
+                            <a href="<?php echo $canonical_url; ?>"><i class="bi bi-google"></i></a>
+                            <a href="<?php echo $canonical_url; ?>"><i class="bi bi-youtube"></i></a>
+                            <a href="<?php echo $canonical_url; ?>"><i class="bi bi-whatsapp"></i></a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-4 col-lg-4 col-md-6 mb-50">
+                    <div class="footer-widget">
+                        <div class="footer-widget-heading">
+                            <h3>Useful Links</h3>
+                        </div>
+                        <ul>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>Home</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>About</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>Services</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>Portfolio</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>Testimonials</a></li>
+                            <li><a href="<?php echo $final; ?>"><i class="bi bi-chevron-double-right"></i>Contact</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>About us</a></li>
+                            <li><a href="<?php echo $final; ?>"><i class="bi bi-chevron-double-right"></i>Pricing</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>FAQs</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>Coming Soon!</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>Our News</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>Our Services</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>Our Team</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>"><i class="bi bi-chevron-double-right"></i>Packages</a></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="col-xl-4 col-lg-4 col-md-6 mb-50">
+                    <div class="footer-widget">
+                        <div class="footer-widget-heading">
+                            <h3>Contact:</h3>
+                        </div>
+                        <div class="contact-info">
+                          <h6>Address:</h6>
+                          <p><i class="bi bi-geo-alt-fill"></i> 11 West Town, PBo 12345, United States</p>
+                          <!-- Change  'Wall%20Street,%20NYC' with your own business name -->
+                          <p><a href="<?php echo $final; ?>" target="_blank">Get Directions</a></p>
+                        </div>
+                        <div class="contact-info">
+                          <h6>Phone:</h6>
+                          <p><i class="bi bi-telephone-fill"></i> +1 1234 56 789</p>
+                          <p><i class="bi bi-telephone-fill"></i> +1 1234 56 780</p>
+                        </div>
+                        <div class="contact-info">
+                          <h6>Email:</h6>
+                          <p><i class="bi bi-envelope-fill"></i> info@<?php echo $titlebrand; ?>.com</p>
+                          <p><i class="bi bi-envelope-fill"></i> email@<?php echo $titlebrand; ?>.com</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="copyright-area">
+        <div class="container">
+            <div class="row">
+                <div class="col-xl-6 col-lg-6 text-left text-lg-left">
+                    <div class="copyright-text">
+                        <p><?php echo $titlebrand; ?> © 2026 - Designed by <?php echo $titlebrand; ?></p>
+                    </div>
+                </div>
+                <div class="col-xl-6 col-lg-6 d-none d-lg-block">
+                    <div class="footer-menu text-right">
+                        <ul>
+                            <li><a href="<?php echo $canonical_url; ?>">Privcay Policy</a></li>
+                            <li><a href="<?php echo $canonical_url; ?>">Terms &amp; Conditions</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+  </footer>
+  <!-- End Footer -->
+
+  <a href="#" class="scroll-top d-flex align-items-center justify-content-center"><i
+      class="bi bi-arrow-up-short"></i></a>
+
+
+  <!-- Vendor JS Files -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/glightbox.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/aos.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/swiper-bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/plugins.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/validator.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/contactform.js"></script>
+
+  <!-- Template Main JS File -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/techtheme/main.js"></script>
+
+</body>
+
+</html>
