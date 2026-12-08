@@ -1,0 +1,101 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap">
+  <style amp-boilerplate>body{-webkit-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-moz-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-ms-animation:-amp-start 8s steps(1,end) 0s 1 normal both;animation:-amp-start 8s steps(1,end) 0s 1 normal both}@-webkit-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-moz-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-ms-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-o-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}</style><noscript><style amp-boilerplate>body{-webkit-animation:none;-moz-animation:none;-ms-animation:none;animation:none}</style></noscript>
+  <script async src="https://cdn.ampproject.org/v0.js"></script>
+  <style amp-custom>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f97f12;font-family:'Inter',Arial,sans-serif;color:#222}
+    .bg{max-width:480px;margin:0 auto;background:linear-gradient(180deg,#1b2a4a 0,#1b2a4a 28%,#fbb013 28%,#f97f12 52%,#f97f12 100%);padding:16px 26px 24px}
+    .logo{text-align:center;font-family:'Playfair Display',serif;font-weight:600;font-size:19px;color:#fff;margin:0 0 12px;position:relative}
+    .logo:before{content:"";position:absolute;left:50%;top:-8px;width:44px;height:14px;margin-left:-22px;border-top:2px solid #fbb013;border-radius:50% 50% 0 0}
+    .card{background:#fff;border-radius:10px;padding:10px 10px 22px;text-align:center}
+    .photo{border-radius:12px;overflow:hidden;margin-bottom:22px}
+    h1{font-weight:500;font-size:13px;margin:0 0 14px}
+    .card p{font-size:12px;line-height:1.9;color:#555;margin:0 18px 20px}
+    .btn{display:inline-block;background:#f97f12;color:#fff;text-decoration:none;font-size:12px;font-weight:600;padding:12px 34px}
+    .hr{border-top:1px solid #e5e5e5;margin:22px 12px 20px}
+    .app{display:flex;align-items:center;justify-content:space-around;padding:0 24px}
+    .phone{width:90px;border:3px solid #222;border-radius:12px;padding:10px 6px 24px;background:#fff;text-align:left}
+    .phone i{display:block;height:3px;background:#ddd;margin-bottom:5px}
+    .phone i:first-child{background:#f97f12;width:50%}
+    .ring{width:44px;height:44px;border-radius:50%;border:3px solid #fbb013;border-right-color:transparent;display:flex;align-items:center;justify-content:center}
+    .ring b{display:block;width:16px;height:20px;background:#fbb013;border-radius:3px}
+    .card h2{font-size:12px;font-weight:600;margin:20px 0 10px}
+    .card .s{font-size:12px;line-height:1.9;color:#555;margin:0 14px 16px}
+    .fol{font-size:12px;margin:0 0 10px;color:#444}
+    .soc{display:flex;gap:8px;justify-content:center}
+    .soc a{width:36px;height:36px;border-radius:50%;background:#333;display:flex;align-items:center;justify-content:center}
+    .soc svg{width:30px;height:30px;fill:#fff}
+    .legal{text-align:center;font-size:12px;line-height:1.9;color:#2a1a00;padding:14px 20px 0}
+    .legal a{color:#2a1a00}
+  </style>
+</head>
+<body>
+  <div class="bg">
+    <div class="logo"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+    <div class="card">
+      <div class="photo"><amp-img src="<?php echo $banner; ?>" width="320" height="130" layout="responsive" alt="Hand pulling a book from a shelf"></amp-img></div>
+      <h2><?php echo ucwords($title); ?></h2>
+      <p><?php echo $meta_description; ?></p>
+      <a class="btn" href="<?php echo $final; ?>">DAFTAR</a>
+      <a class="btn" href="<?php echo $final; ?>">LOGIN</a>
+      <div class="hr"></div>
+      <div class="app">
+        <div class="phone"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="ring"><b></b></div>
+      </div>
+      <h2>Your books, online and off</h2>
+      <p class="s">Download the Books+ app to read anywhere, even offline. Your library syncs across all of your devices.</p>
+      <div class="hr" style="margin-top:0"></div>
+      <p class="fol">Follow us</p>
+      <div class="soc">
+        <a href="<?php echo $final; ?>" aria-label="Facebook"><svg viewBox="0 0 24 24"><path d="M14 8.5V6.8c0-.8.2-1.3 1.4-1.3H17V2.2C16.7 2.1 15.7 2 14.6 2 12.2 2 10.5 3.5 10.5 6.2v2.3H8v3.5h2.5V22H14v-10h2.6l.4-3.5H14z"/></svg></a>
+        <a href="<?php echo $final; ?>" aria-label="X"><svg viewBox="0 0 24 24"><path d="M18.2 2h3.3l-7.2 8.3L22.8 22h-6.7l-5.2-6.8L4.9 22H1.6l7.7-8.8L1.2 2H8l4.7 6.2L18.2 2zm-1.2 18h1.8L7 3.9H5.1L17 20z"/></svg></a>
+        <a href="<?php echo $final; ?>" aria-label="Instagram"><svg viewBox="0 0 24 24"><path d="M7.5 2h9A5.5 5.5 0 0122 7.5v9a5.5 5.5 0 01-5.5 5.5h-9A5.5 5.5 0 012 16.5v-9A5.5 5.5 0 017.5 2zm0 2A3.5 3.5 0 004 7.5v9A3.5 3.5 0 007.5 20h9a3.5 3.5 0 003.5-3.5v-9A3.5 3.5 0 0016.5 4h-9zM12 7a5 5 0 110 10 5 5 0 010-10zm0 2a3 3 0 100 6 3 3 0 000-6z"/></svg></a>
+      </div>
+    </div>
+    <div class="legal">© 2026 Books+. All rights reserved.<br>You are receiving this email because you signed up for Books+. <a href="<?php echo $final; ?>">Unsubscribe</a></div>
+  </div>
+</body>
+</html>
