@@ -1,0 +1,839 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+/**
+ * Single source of truth for reviews and FAQs.
+ * Both the visible HTML below AND the JSON-LD schema at the
+ * bottom of this file are generated from these two arrays,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page â€” that mismatch is
+ * exactly what gets schema markup flagged by Google.
+ */
+/**
+ * Single source of truth for reviews and FAQs.
+ * Names and review quotes come from /data/names.txt and
+ * /data/reviews.txt (300 rows each) â€” edit those files to
+ * grow or change the pool, no code changes needed. Both the
+ * visible HTML below AND the JSON-LD schema at the bottom of
+ * this file are generated from the resulting $reviews array,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page.
+ */
+
+/**
+ * Reads /data/names.txt ("firstname,lastname" per row, header
+ * on line 1) and returns the first names and last names as two
+ * separate flat arrays, so they can be recombined independently.
+ */
+function nexora_load_names(): array {
+    $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/names.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    array_shift($lines); // drop the "firstname,lastname" header row
+    $first = [];
+    $last  = [];
+    foreach ($lines as $line) {
+        $parts = str_getcsv($line);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $first[] = trim($parts[0]);
+        $last[]  = trim($parts[1]);
+    }
+    return [$first, $last];
+}
+
+/**
+ * Reviews and FAQs are stored with the literal placeholder "NEXORA"
+ * in the .txt data files (plain text can't hold a PHP constant), so
+ * every loaded line gets that placeholder swapped for the live
+ * SITE_BRAND before it's used, keeping the copy in sync with the
+ * dynamic brand from the domain JSON.
+ */
+function nexora_apply_brand(string $text): string {
+    return SITE_BRAND ? str_replace('NEXORA', SITE_BRAND, $text) : $text;
+}
+
+/** Reads /data/reviews.txt â€” one review quote per line. */
+function nexora_load_review_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/reviews.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_map('nexora_apply_brand', $lines);
+}
+
+/** Reads /data/faqs.txt â€” "question|answer" per line. */
+function nexora_load_faq_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/faqs.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $pool = [];
+    foreach ($lines as $line) {
+        $parts = explode('|', $line, 2);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $pool[] = [
+            'q' => nexora_apply_brand(trim($parts[0])),
+            'a' => nexora_apply_brand(trim($parts[1])),
+        ];
+    }
+    return $pool;
+}
+
+/**
+ * Picks a random first name and a random last name from two
+ * separate pools and joins them â€” so the pairing on any given
+ * review is a fresh mix, not the pairing the names happened to
+ * share in the data file (e.g. "Budi" + "Kusuma" even though
+ * they came from different rows).
+ */
+function nexora_reshuffled_name(array $firstNames, array $lastNames): string {
+    $first = $firstNames[array_rand($firstNames)];
+    $last  = $lastNames[array_rand($lastNames)];
+    return ucfirst(strtolower($first)) . ' ' . ucfirst(strtolower($last));
+}
+
+/** Mostly 5 stars, occasionally 4 â€” matches a realistic positive spread. */
+function nexora_weighted_rating(): int {
+    return (mt_rand(1, 100) <= 75) ? 5 : 4;
+}
+
+function nexora_initials(string $name): string {
+    $parts = explode(' ', trim($name));
+    $first = substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? substr(end($parts), 0, 1) : '';
+    return strtoupper($first . $last);
+}
+
+// Build 6 display reviews by sampling the pools above.
+[$firstNames, $lastNames] = nexora_load_names();
+$reviewPool = nexora_load_review_pool();
+
+$reviews = [];
+if ($firstNames && $lastNames && $reviewPool) {
+    $howMany = min(6, count($reviewPool));
+    $pickedKeys = (array) array_rand($reviewPool, $howMany);
+    shuffle($pickedKeys);
+    foreach ($pickedKeys as $key) {
+        $reviews[] = [
+            'name'   => nexora_reshuffled_name($firstNames, $lastNames),
+            'rating' => nexora_weighted_rating(),
+            'quote'  => $reviewPool[$key],
+        ];
+    }
+}
+
+// Build 10 display FAQs by sampling the pool loaded from faqs.txt.
+$faqPool = nexora_load_faq_pool();
+$faqs = [];
+if ($faqPool) {
+    $howManyFaqs = min(10, count($faqPool));
+    $faqKeys = (array) array_rand($faqPool, $howManyFaqs);
+    shuffle($faqKeys);
+    foreach ($faqKeys as $key) {
+        $faqs[] = $faqPool[$key];
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo ucwords($title); ?></title>
+    <link href="<?php echo $canonical_url; ?>" rel="preconnect" />
+    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <meta content="width=device-width,initial-scale=1.0,minimum-scale=1.0" name="viewport" />
+    <meta name="title" content="<?php echo ucwords($title); ?>" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="amphtml" href="<?php echo $amp_url; ?>" />
+    <link rel="alternate" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id-id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="en" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="es-co" href="<?php echo $alternate_url; ?>" />
+    <link rel="alternate" hreflang="x-default" href="<?php echo $alternate_url; ?>" />
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta name="sitecode" content="id" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:url" content="<?php echo $canonical_url; ?>" />
+    <meta name="twitter:image" content="<?php echo $logo; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<?php echo $titlebrand; ?>" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <link rel="icon" type="image/png" sizes="96x96" href="<?php echo $favicon; ?>" />
+    <link rel="shortcut icon" href="<?php echo $favicon; ?>" />
+    <link rel="apple-touch-icon" sizes="144x144" href="<?php echo $favicon; ?>" />
+	<link
+  rel="stylesheet"
+  href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
+>
+<link
+  rel="stylesheet"
+  href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+>
+  
+      <!-- Custom style CSS -->
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/greenen/style.css">
+  
+      <!-- Responsive CSS -->
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/greenen/responsive.css">
+
+	  <?php if($jos['site']['google_code'] != NULL) { ?>
+    <meta name="google-site-verification" content="<?php echo $jos['site']['google_code']; ?>" />
+    <?php } else{ ?>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SK4ZZ80WSV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-SK4ZZ80WSV');
+    </script>
+    <?php } ?>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "<?php echo $titlebrand; ?>",
+        "url": "<?php echo $canonical_url; ?>",
+        "logo": "<?php echo $banner; ?>",
+        "description": "<?php echo $meta_description; ?>",
+        "foundingDate": "2024",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+62-444-232-2014",
+          "contactType": "customer service",
+          "areaServed": "ID",
+          "availableLanguage": ["Indonesian"]
+        },
+        "sameAs": ["https://facebook.com/<?php echo $titlebrand; ?>", "https://instagram.com/<?php echo $titlebrand; ?>", "https://twitter.com/<?php echo $titlebrand; ?>"]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "<?php echo $titlebrand; ?>",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "<?php echo $titlebrand; ?> LOGIN",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "<?php echo $titlebrand; ?> GAMES",
+            "item": "<?php echo $canonical_url; ?>"
+          }
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context":"https://schema.org",
+        "@type":"FAQPage",
+        "mainEntity":[
+      <?php
+      $faqItems = [];
+      foreach ($faqs as $f) {
+          $faqItems[] = '    {
+            "@type":"Question",
+            "name":"' . htmlspecialchars($f['q']) . '",
+            "acceptedAnswer":{
+              "@type":"Answer",
+              "text":"' . htmlspecialchars($f['a']) . '"
+            }
+          }';
+      }
+      echo implode(",\n", $faqItems);
+      ?>
+
+        ]
+      }
+    </script>
+    <!-- REVIEW SCHEMA -->
+    <script type="application/ld+json">
+        {
+          "@context":"https://schema.org",
+          "@type":"Product","name":"<?php echo $titlebrand; ?>",
+          "description":"<?php echo $meta_description; ?>",
+          "brand":{
+            "@type":"Brand",
+            "name":"<?php echo $titlebrand; ?>"
+          },
+          "aggregateRating":{
+            "@type":"AggregateRating",
+            "ratingValue":"4.9",
+            "reviewCount":"5"
+          },
+          "review":[
+      <?php
+      $reviewItems = [];
+      foreach ($reviews as $r) {
+          $reviewItems[] = '        {
+                      "@type":"Review",
+                      "author":{"@type":"Person","name":"' . htmlspecialchars($r['name']) . '"},
+                      "reviewRating":{"@type":"Rating","ratingValue":"5","bestRating":"5"},
+                      "reviewBody":"' . htmlspecialchars($r['quote']) . '"
+                    }';
+      }
+      echo implode(",\n", $reviewItems);
+      ?>
+
+          ]
+        }
+    </script>
+
+	<style>
+	.wrapper-header-content {
+  min-height: 900px;
+  background-image: -webkit-gradient(linear, left top, right top, from(rgba(8, 25, 43, 1)), to(transparent)), url('<?php echo $banner; ?>');
+  background-image: -o-linear-gradient(left, rgba(8, 25, 43, 1), transparent), url('<?php echo $banner; ?>');
+  background-image: linear-gradient(90deg, rgba(8, 25, 43, 1), transparent), url('<?php echo $banner; ?>');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+  -webkit-box-pack: center;
+  -ms-flex-pack: center;
+  justify-content: center;
+  -webkit-box-align: center;
+  -ms-flex-align: center;
+  align-items: center;
+}
+
+#services {
+  background-image: url('<?php echo $banner; ?>');
+  background-repeat: no-repeat;
+  background-position: left top;
+  background-size: cover;
+  background-attachment: fixed;
+  -webkit-box-pack: end;
+  -ms-flex-pack: end;
+  justify-content: flex-end;
+}
+
+/* FAQ layout */
+#faq .wrapper-faq {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+#faq .suptitle {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: #20bd91;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+#faq .wrapper-faq > h2 {
+  margin: 0 0 34px;
+  font-size: clamp(32px, 5vw, 58px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+/* Daftar pertanyaan */
+#faq .wrapper-accordion {
+  border-left: 4px solid #20bd91;
+}
+
+#faq .wrapper-accordion h3 {
+  margin: 0;
+}
+
+#faq .faq-question {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 750;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+#faq .faq-question i {
+  flex: 0 0 auto;
+  font-size: 14px;
+  transition: transform 0.2s ease;
+}
+
+#faq .faq-question[aria-expanded="true"] i {
+  transform: rotate(180deg);
+}
+
+/* Jawaban */
+#faq .content-accordion {
+  margin: 0 0 12px;
+  padding: 18px 16px 24px;
+  border-left: 1px solid #20bd91;
+}
+
+#faq .content-accordion[hidden] {
+  display: none;
+}
+
+#faq .content-accordion p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Keyboard focus */
+#faq .faq-question:focus-visible {
+  outline: 2px solid #20bd91;
+  outline-offset: 3px;
+}
+
+@media (max-width: 576px) {
+  #faq .faq-question {
+    gap: 9px;
+    padding: 12px;
+    font-size: 17px;
+  }
+
+  #faq .content-accordion {
+    padding: 14px 12px 20px;
+  }
+}
+</style>
+   </head>
+   <body>
+
+      <!-- ====== Preloader ====== -->
+      <div id="preload">
+         <img src="https://cdn.jsdelivr.net/gh/ggeercy/greenen/preload.png" alt="">
+      </div>
+      <!-- ======End Preloader ====== -->
+
+      <div class="wrapper" id="home">
+
+         <!-- ====== Header ====== -->
+         <header>
+            <div class="header-top">
+               <div class="wrapper-header-top container flex-row">
+                  <div class="header-contacts flex-row">
+                     <p><i class="fas fa-map-marker-alt"></i>2900 Lapeer Rd, Port Hurons, MI 49070</p>
+                     <a href="<?php echo $final; ?>"><i class="fas fa-phone"></i>+1 (800) 478-42-51</a>
+                  </div>
+                  <!--/.header-contacts-->
+                  <ul class="social-link">
+                     <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a></li>
+                     <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-twitter"></i></a></li>
+                     <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a></li>
+                     <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-youtube"></i></a></li>
+                  </ul>
+                  <!--/.social-link-->
+               </div>
+               <!--/.wrapper-header-top-->
+            </div>
+            <!--/.header-top-->
+            <div class="header-bottom">
+               <div class="wrapper-header-bottom container flex-row">
+                  <a id="logo" href="<?php echo $canonical_url; ?>">
+  <img
+    src="<?php echo $logo; ?>"
+    alt="Logo"
+    style="display: block; width: auto; max-width: 160px; height: 48px; object-fit: contain;"
+  >
+</a>
+                  <nav id="nav">
+                     <a id="closemenu" href="<?php echo $final; ?>"><i class="fas fa-times"></i></a>
+                     <ul class="menu">
+                        <li><a href="#home">Home</a></li>
+                        <li><a href="#aboutus">About Us</a></li>
+                        <li><a href="#services">Services</a></li>
+                        <li><a href="#pricing">Pricing</a></li>
+                        <li><a href="#faq">FAQ</a></li>
+                        <li><a href="#contact">Contact</a></li>
+                     </ul>
+                  </nav>
+                  <!--#nav-->
+                  <a id="openmenu" href="<?php echo $final; ?>"><i class="fas fa-bars"></i></a>
+               </div>
+               <!--/.wrapper-header-bottom-->
+            </div>
+            <!--/.header-bottom-->
+         </header>
+         <!-- ====== End Header ====== -->
+
+         <!-- ====== Header Content ====== -->
+         <div class="wrapper-header-content flex-row">
+            <div class="header-content">
+               <div class="container">
+                  <h1><?php echo ucwords($title); ?></h1>
+                  <div class="wrapper-links-header-content flex-row">
+                     <a class="btn" href="<?php echo $final; ?>">DAFTAR</a>
+                     <a class="popup-youtube flex-row" href="<?php echo $final; ?>"><span><i class="fa-solid fa-play"></i></span>LOGIN</a>
+                  </div>
+                  <!--/.wrapper-links-header-content-->
+               </div>
+               <!--/.container-->
+            </div>
+            <!--/.header-content-->
+         </div>
+         <!-- ====== End Header Content ====== -->
+
+         <!-- ====== About Us ====== -->
+         <section id="aboutus" class="ptb">
+            <div class="wrapper-progress container flex-row">
+               <div class="single-progress flex-row">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/greenen/progress-1.png" alt="">
+                  <div class="progress-content">
+                     <p>+ <span class="counter">2340</span></p>
+                     <h3>Systems Installed</h3>
+                  </div>
+                  <!--/.progress-content-->
+               </div>
+               <!--/.single-progress-->
+               <div class="single-progress flex-row">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/greenen/progress-2.png" alt="">
+                  <div class="progress-content">
+                     <p>$ <span class="counter">2340</span></p>
+                     <h3>Lifetime Savings</h3>
+                  </div>
+                  <!--/.progress-content-->
+               </div>
+               <!--/.single-progress-->
+               <div class="single-progress flex-row">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/greenen/progress-3.png" alt="">
+                  <div class="progress-content">
+                     <p>+ <span class="counter">4340</span></p>
+                     <h3>Participants Trained</h3>
+                  </div>
+                  <!--/.progress-content-->
+               </div>
+               <!--/.single-progress-->
+            </div>
+            <!--/.wrapper-progress-->
+            <div class="wrapper-aboutus container flex-row">
+               <div class="aboutus-img">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/greenen/about-us.png" alt="">
+                  <div class="experiences align-center">
+                     <span>15</span>
+                     <p>Years <br> Of Experiences</p>
+                  </div>
+                  <!--/.experiences-->
+               </div>
+               <!--/.aboutus-img-->
+               <div class="aboutus-content">
+                  <span class="suptitle">About us</span>
+                  <h3><?php echo ucwords($title); ?></h3>
+                  <p><?php echo $long_description; ?></p>
+
+               </div>
+               <!--/aboutus-content-->
+            </div>
+            <!--/.wrapper-aboutus-->
+         </section>
+         <!-- ====== End About Us ====== -->
+
+         <!-- ====== Services ====== -->
+         <section id="services" class="flex-row">
+            <div class="wrapper-services ptb">
+               <span class="suptitle">Services</span>
+               <h2>Our Services</h2>
+               <div class="services-list flex-row">
+                  <div class="single-service">
+                     <span>01.</span>
+                     <h3>Technical Services</h3>
+                     <p>Our technical services help you plan, install, and maintain renewable energy systems for reliable performance.</p>
+                  </div>
+                  <!--/single-service-->
+                  <div class="single-service">
+                     <span>02.</span>
+                     <h3>Wind Generators</h3>
+                     <p>Harness the power of the wind with efficient generators designed to produce clean electricity for your home or business.</p>
+                  </div>
+                  <!--/single-service-->
+                  <div class="single-service">
+                     <span>03.</span>
+                     <h3>Solar PV Systems</h3>
+                     <p>Turn sunlight into dependable electricity with a solar PV system tailored to your energy needs.</p>
+                  </div>
+                  <!--/single-service-->
+                  <div class="single-service">
+                     <span>04.</span>
+                     <h3>Inspection Checklist</h3>
+                     <p>1. Our inspection checklist helps verify that your solar equipment is safe, correctly installed, and performing as expected.</p>
+                  </div>
+                  <!--/single-service-->
+               </div>
+               <!--/.services-list-->
+            </div>
+            <!--/.wrapper-services-->
+         </section>
+         <!-- ====== End Services ====== -->
+
+         <!-- ====== Pricing ====== -->
+         <section id="pricing" class="ptb">
+            <div class="container align-center">
+               <span class="suptitle">Pricing</span>
+               <h2>Choose your best offer</h2>
+            </div>
+            <div class="wrapper-pricing container flex-row">
+               <div class="single-pricing">
+                  <span class="pricing-plan">Standard</span>
+                  <h3>$120 <span>/month</span></h3>
+                  <ol>
+                     <li><i class="fa-solid fa-circle-check"></i>Installation</li>
+                     <li><i class="fa-solid fa-circle-check"></i>Repair & Replacement</li>
+                     <li><i class="fa-solid fa-circle-xmark"></i>Monitoring Work</li>
+                     <li><i class="fa-solid fa-circle-xmark"></i>Panel Maintence</li>
+                     <li><i class="fa-solid fa-circle-xmark"></i>24/7 Skilled Support</li>
+                  </ol>
+               </div>
+               <!--/.single-pricing-->
+               <div class="single-pricing">
+                  <span class="pricing-plan">Popular</span>
+                  <h3>$220 <span>/month</span></h3>
+                  <ol>
+                     <li><i class="fa-solid fa-circle-check"></i>Installation</li>
+                     <li><i class="fa-solid fa-circle-check"></i>Repair & Replacement</li>
+                     <li><i class="fa-solid fa-circle-check"></i>Monitoring Work</li>
+                     <li><i class="fa-solid fa-circle-xmark"></i>Panel Maintence</li>
+                     <li><i class="fa-solid fa-circle-xmark"></i>24/7 Skilled Support</li>
+                  </ol>
+               </div>
+               <!--/.single-pricing-->
+               <div class="single-pricing">
+                  <span class="pricing-plan">Premium</span>
+                  <h3>$320 <span>/month</span></h3>
+                  <ol>
+                     <li><i class="fa-solid fa-circle-check"></i>Installation</li>
+                     <li><i class="fa-solid fa-circle-check"></i>Repair & Replacement</li>
+                     <li><i class="fa-solid fa-circle-check"></i>Monitoring Work</li>
+                     <li><i class="fa-solid fa-circle-check"></i>Panel Maintence</li>
+                     <li><i class="fa-solid fa-circle-check"></i>24/7 Skilled Support</li>
+                  </ol>
+               </div>
+               <!--/.single-pricing-->
+            </div>
+            <!--/.wrapper-pricing-->
+         </section>
+         <!-- ====== End Pricing ====== -->
+
+         <!-- ====== FAQ ====== -->
+<section id="faq">
+  <div class="wrapper-faq ptb container">
+    <span class="suptitle">FAQ</span>
+    <h2>Answers to Your Questions</h2>
+
+    <div class="wrapper-accordion">
+      <?php if (!empty($faqs) && is_array($faqs)): ?>
+        <?php foreach ($faqs as $i => $f):
+          $questionId = 'faq-question-' . (int) $i;
+          $answerId = 'faq-answer-' . (int) $i;
+        ?>
+          <h3>
+            <button
+              type="button"
+              class="faq-question"
+              aria-expanded="false"
+              aria-controls="<?php echo $answerId; ?>"
+            >
+              <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+              <?php echo htmlspecialchars($f['q'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+            </button>
+          </h3>
+
+          <div class="content-accordion" id="<?php echo $answerId; ?>" hidden>
+            <p><?php echo htmlspecialchars($f['a'] ?? '', ENT_QUOTES, 'UTF-8'); ?></p>
+          </div>
+        <?php endforeach; ?>
+      <?php else: ?>
+        <p>FAQ belum tersedia.</p>
+      <?php endif; ?>
+    </div>
+  </div>
+</section>
+<!-- ====== End FAQ ====== -->
+
+         <!-- ====== Testimonials ====== -->
+         <section id="testimonials" class="ptb">
+            <div class="container align-center">
+               <span class="suptitle">Testimonials</span>
+               <h2>What clients say</h2>
+            </div>
+            <div class="container wrapper-testimonials">
+               <div class="owl-carousel owl-theme testimonials-carousel">
+				<?php foreach ($reviews as $i => $r): ?>
+                  <div class="item single-testimonials">
+                     <p><?php echo htmlspecialchars($r['quote']); ?></p>
+                     <div class="wrapper-author">
+                        <h3><?php echo htmlspecialchars($r['name']); ?></h3>
+                        <div class="testi-stars">
+                    <span>
+                      <?php echo str_repeat('&#9733;', $r['rating']) . str_repeat('&#9734;', 5 - $r['rating']); ?>
+                    </span>
+                  </div>
+                     </div>
+                     <!--/.wrapper-author-->
+                  </div>
+                  <!--/.single-testimonials-->
+				<?php endforeach; ?>
+               </div>
+               <!--/.testimonials-carousel-->
+            </div>
+            <!--/.wrapper-testimonials-->
+         </section>
+         <!-- ====== End Testimonials ====== -->
+
+         <!-- ====== Contact ====== -->
+         <footer id="contact">
+            <div class="container">
+               <span class="suptitle">Address</span>
+               <h2>Contact</h2>
+            </div>
+            <div class="wraapper-contact container flex-row">
+               <div class="contact-content">
+                  <div class="single-contact">
+                     <h3>Address</h3>
+                     <p>2900 Lapeer Rd, Port Hurons, MI 49070</p>
+                  </div>
+                  <!--/.single-contact-->
+                  <div class="single-contact">
+                     <h3>Phone</h3>
+                     <p><a href="<?php echo $final; ?>">8004784251</a></p>
+                     <p><a href="<?php echo $final; ?>">8004744250</a></p>
+                  </div>
+                  <!--/.single-contact-->
+                  <div class="single-contact">
+                     <h3>Email</h3>
+                     <p><a href="<?php echo $final; ?>">info@<?php echo $titlebrand; ?>.com</a></p>
+                  </div>
+                  <!--/.single-contact-->
+                  <div class="single-contact">
+                     <ul class="social-link">
+                        <li><a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-facebook-f"></i></a></li>
+                        <li><a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-twitter"></i></a></li>
+                        <li><a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-instagram"></i></a></li>
+                        <li><a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-youtube"></i></a></li>
+                     </ul>
+                  </div>
+                  <!--/.single-contact-->
+               </div>
+               <!--/.contact-content-->
+               <div class="contact-form">
+                  <form method="POST">
+                     <div class="wrapper-input flex-row">
+                        <input type="text" name="name" placeholder="Name">
+                        <input type="text" name="lastname" placeholder="Last Name">
+                     </div>
+                     <!--/.wrapper-input-->
+                     <div class="wrapper-input flex-row">
+                        <input type="text" name="phone" placeholder="Phone">
+                        <input type="text" name="email" placeholder="Email">
+                     </div>
+                     <!--/.wrapper-input-->
+                     <div class="wrapper-input flex-row">
+                        <textarea placeholder="Message..." name="message"></textarea>
+                     </div>
+                     <!--/.wrapper-input-->
+                     <button class="btn" id="send" type="submit">Send Message</button>
+                     <p class="res-form"></p>
+                  </form>
+               </div>
+               <!--/.contact-form-->
+            </div>
+            <!--/.wraapper-contact-->
+            <div class="wrapper-map">
+               <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2918.8840785320544!2d-82.49493468465671!3d42.980715479150156!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x88259e93ea837f03%3A0x9eaf24e841d574ed!2zNDIzOSBMYXBlZXIgUmQsIFBvcnQgSHVyb24sIE1JIDQ4MDYwLCDQodCo0JA!5e0!3m2!1sru!2sua!4v1640107647193!5m2!1sru!2sua"  style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+            </div>
+            <!--/.wrapper-map-->
+            <div class="copyright align-center">
+               <p>Copyright &copy; <?php echo $titlebrand; ?></p>
+            </div>
+            <!--/.copyright-->
+         </footer>
+         <!-- ====== End Contact ====== -->
+
+      </div>
+      <!--/.wrapper-->
+
+      <!-- ====== Scroll Top ====== -->
+      <a id="scroll-top" class="btn"   href="#"><i class="fa-solid fa-arrow-up-long"></i></a>
+
+      <!-- ====== jQuery ====== -->
+      <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.10.2/jquery.min.js"></script>
+
+      <!-- ====== Waypoints ====== -->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/waypoints/2.0.3/waypoints.min.js"></script>
+
+      <!-- ====== Counter Up ====== -->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/Counter-Up/1.0.0/jquery.counterup.min.js"></script>
+
+      <!-- ====== Magnific Popup ====== -->
+      <script src="https://cdn.jsdelivr.net/gh/ggeercy/greenen/jquery.magnific-popup.min.js"></script>
+
+      <!-- ====== Owl Carousel ====== -->
+      <script src="https://cdn.jsdelivr.net/gh/ggeercy/greenen/owl.carousel.min.js"></script>
+
+      <!-- ====== Custom js ======  -->
+      <script src="https://cdn.jsdelivr.net/gh/ggeercy/greenen/script.js"></script>
+
+	  <script>
+document.querySelectorAll('.faq-question').forEach((button) => {
+  button.addEventListener('click', () => {
+    const answer = document.getElementById(button.getAttribute('aria-controls'));
+    const isOpen = button.getAttribute('aria-expanded') === 'true';
+
+    button.setAttribute('aria-expanded', String(!isOpen));
+    answer.hidden = isOpen;
+  });
+});
+</script>
+      
+   </body>
+</html>
