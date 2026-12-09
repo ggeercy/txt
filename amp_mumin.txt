@@ -1,0 +1,113 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+  <style amp-boilerplate>body{-webkit-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-moz-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-ms-animation:-amp-start 8s steps(1,end) 0s 1 normal both;animation:-amp-start 8s steps(1,end) 0s 1 normal both}@-webkit-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-moz-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-ms-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-o-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}</style><noscript><style amp-boilerplate>body{-webkit-animation:none;-moz-animation:none;-ms-animation:none;animation:none}</style></noscript>
+  <script async src="https://cdn.ampproject.org/v0.js"></script>
+  <style amp-custom>
+    *{box-sizing:border-box}
+    body{margin:0;background:#e4e4e4;font-family:'Inter',Arial,sans-serif;color:#222}
+    .outer{max-width:480px;margin:0 auto;padding:0 40px}
+    .view{text-align:center;font-size:12px;padding:6px 0;color:#555}
+    .wrap{background:#fff}
+    .nav{display:flex;align-items:center;justify-content:space-between;padding:12px 14px}
+    .logo{font-size:12px;font-weight:600;letter-spacing:1px}
+    .nav nav{display:flex;gap:12px;font-size:12px;text-transform:uppercase}
+    .nav a{color:#222;text-decoration:none}
+    .red{background:linear-gradient(180deg,#e0303c 0,#d92a38 100%);color:#fff;text-align:center;padding:30px 28px 52px;position:relative}
+    h1{font-family:'Playfair Display',serif;font-weight:700;font-size:17px;line-height:1.35;margin:0 0 12px}
+    .red p{font-size:12px;line-height:1.8;margin:0 20px 16px;color:#ffe3e5}
+    .btn{display:inline-block;background:#fff;color:#c01d2a;text-decoration:none;font-size:12px;font-weight:600;padding:10px 20px}
+    .ribbon{position:relative;height:130px;margin:26px -28px 0;display:flex;align-items:center;justify-content:center}
+    .ribbon:before{content:"";position:absolute;left:0;right:0;top:50%;height:36px;margin-top:-18px;background:#ee3a46;box-shadow:0 2px 0 #b61f2b}
+    .bow{position:relative;z-index:1;font-size:72px;color:#f25560;text-shadow:0 2px 0 #a81c27,0 0 0 #fff;line-height:1}
+    .deal{display:flex;align-items:center;gap:16px;text-align:left;margin:20px 20px 0}
+    .deal .ic{flex:0 0 52px;height:52px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:20px}
+    .deal h2{font-family:'Playfair Display',serif;font-size:12px;font-weight:700;margin:0 0 4px}
+    .deal p{font-size:12px;margin:0 0 10px;color:#ffe3e5}
+    .wave{height:34px;background:#d92a38;border-radius:0 0 50% 50% / 0 0 100% 100%;margin-top:-1px}
+    .prod{display:flex;gap:16px;align-items:center;padding:30px 20px 34px}
+    .prod .tx{flex:1}
+    .prod .ic{display:block;width:16px;height:16px;border:2px solid #e0303c;border-radius:3px;margin-bottom:10px}
+    .prod h3{font-family:'Playfair Display',serif;font-weight:500;font-size:12px;line-height:1.4;margin:0 0 14px}
+    .prod .btn{background:#e0303c;color:#fff;padding:9px 22px}
+    .prod .link{display:block;font-size:12px;color:#e0303c;margin-top:12px;text-decoration:underline}
+    .prod .im{flex:0 0 52%}
+  </style>
+</head>
+<body>
+  <div class="outer">
+    <div class="view">View online</div>
+    <div class="wrap">
+      <div class="nav">
+        <div class="logo"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+        <nav><a href="<?php echo $final; ?>">About us</a><a href="<?php echo $final; ?>">Products</a><a href="<?php echo $final; ?>">Blog</a></nav>
+      </div>
+      <div class="red">
+        <h2><?php echo ucwords($title); ?></h2>
+        <p><?php echo $meta_description; ?></p>
+        <a class="btn" href="<?php echo $final; ?>">DAFTAR</a>
+		<a class="btn" href="<?php echo $final; ?>">LOGIN</a>
+        <div class="ribbon"><span class="bow">✺</span></div>
+        <div class="deal">
+          <div class="ic">🎁</div>
+          <div>
+            <h2>Get an extra 10% off<br>this season</h2>
+            <p>Enjoy a special discount on your next order.</p>
+            <a class="btn" href="<?php echo $final; ?>">Get offer</a>
+          </div>
+        </div>
+      </div>
+      <div class="wave"></div>
+      <div class="prod">
+        <div class="tx">
+          <i class="ic"></i>
+          <h3>Premium laptops<br>from $1,000</h3>
+          <a class="btn" href="https://example.com/laptops">Shop now</a>
+          <a class="link" href="https://example.com/terms">Terms and conditions</a>
+        </div>
+        <div class="im"><amp-img src="<?php echo $banner; ?>" width="240" height="190" layout="responsive" alt="Laptop showing a mountain landscape"></amp-img></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

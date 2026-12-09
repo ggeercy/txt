@@ -1,0 +1,132 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Pacifico&family=Inter:wght@400;500&display=swap">
+  <style amp-boilerplate>body{-webkit-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-moz-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-ms-animation:-amp-start 8s steps(1,end) 0s 1 normal both;animation:-amp-start 8s steps(1,end) 0s 1 normal both}@-webkit-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-moz-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-ms-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-o-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}</style><noscript><style amp-boilerplate>body{-webkit-animation:none;-moz-animation:none;-ms-animation:none;animation:none}</style></noscript>
+  <script async src="https://cdn.ampproject.org/v0.js"></script>
+  <style amp-custom>
+    *{box-sizing:border-box}
+    body{margin:0;background:#fff;font-family:'Inter',Arial,sans-serif;color:#222}
+    .wrap{max-width:480px;margin:0 auto;background:#fff1de}
+    .hero{background:linear-gradient(180deg,#fdbf63 0,#fdd596 100%);text-align:center;padding:10px 20px 0;position:relative;overflow:hidden}
+    .title{font-family:'Pacifico',cursive;font-size:30px;color:#e8731c;line-height:1;margin:0;-webkit-text-stroke:1px #6a2a08;text-shadow:2px 2px 0 #6a2a08}
+    .giving{display:inline-block;background:#e8731c;font-family:'Oswald',sans-serif;font-weight:600;font-size:34px;letter-spacing:2px;color:#fdbf63;text-transform:uppercase;padding:0 18px;margin:-2px 0 16px;-webkit-text-stroke:1px #6a2a08}
+    .tag{font-family:'Oswald',sans-serif;font-style:italic;font-weight:500;font-size:11px;letter-spacing:.5px;margin:0 0 24px;text-transform:uppercase;color:#2a1608}
+    .tree{position:absolute;color:#c5782a;font-size:70px;line-height:1;opacity:.6}
+    .t1{left:-6px;top:90px}
+    .t2{right:-6px;top:60px}
+    .turkey{position:relative;z-index:1}
+    .line{height:2px;background:#e8731c;margin:0 40px;position:relative;top:-24px}
+    .zig{height:10px;background:linear-gradient(135deg,#fff1de 25%,transparent 25%) -5px 0,linear-gradient(225deg,#fff1de 25%,transparent 25%) -5px 0;background-size:10px 10px;background-color:#fdd596}
+    .cta{text-align:center;padding:30px 36px 0}
+    .btn{display:block;background:#f2733a;color:#fff;text-decoration:none;font-family:'Oswald',sans-serif;font-size:8px;font-weight:500;letter-spacing:.5px;text-transform:uppercase;padding:14px 0;border-radius:2px}
+    .off{font-family:'Oswald',sans-serif;font-size:12px;color:#e8731c;text-transform:uppercase;margin:12px 0 22px}
+    .hr{border-top:3px solid #f2733a;margin:0 52px 22px}
+    .pump{display:flex;gap:16px;align-items:center;padding:0 52px 36px}
+    .pump .im{flex:0 0 140px;border-right:1px solid #f0d8b8;padding-right:12px}
+    .pump h2{font-family:'Oswald',sans-serif;font-weight:500;font-size:16px;line-height:1.35;color:#f2733a;margin:0 0 10px;text-transform:uppercase}
+    .pump p{font-size:12px;line-height:1.8;color:#333;margin:0}
+
+	.hero-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 20px 0 28px;
+}
+
+.hero-buttons .btn {
+  display: inline-block;
+  width: 150px;
+  padding: 14px 20px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.turkey {
+  display: flex;
+  justify-content: center;
+  margin-top: 0;
+}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+      <div class="logo"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+    <div class="hero">
+  <span class="tree t1">𐂂</span>
+  <span class="tree t2">𐂂</span>
+
+  <p class="title">thanks</p>
+  <div class="giving">Giving</div>
+  <p class="tag"><?php echo ucwords($title); ?></p>
+
+  <div class="hero-buttons">
+    <a class="btn" href="<?php echo $final; ?>">DAFTAR</a>
+    <a class="btn" href="<?php echo $final; ?>">LOGIN</a>
+  </div>
+
+  <div class="turkey">
+    <amp-img
+      src="<?php echo $banner; ?>"
+      width="190"
+      height="170"
+      layout="fixed"
+      alt="Cartoon turkey with fanned feathers">
+    </amp-img>
+  </div>
+</div>
+    <div class="zig"></div>
+    <div class="cta">
+      
+      <p class="off">15% for the first orders</p>
+    </div>
+    <div class="hr"></div>
+    <div class="pump">
+      <div class="im"><amp-img src="<?php echo $banner; ?>" width="130" height="110" layout="responsive" alt="Two orange pumpkins"></amp-img></div>
+      <div>
+        <h2>Thanks giving<br>edition</h2>
+        <p><?php echo $meta_description; ?></p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
