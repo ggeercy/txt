@@ -1,0 +1,266 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" />
+    <style amp-boilerplate>
+      body {
+        -webkit-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -moz-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -ms-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+      }
+      @-webkit-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-moz-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-ms-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-o-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
+    <noscript
+      ><style amp-boilerplate>
+        body {
+          -webkit-animation: none;
+          -moz-animation: none;
+          -ms-animation: none;
+          animation: none;
+        }
+      </style></noscript
+    >
+    <script async src="https://cdn.ampproject.org/v0.js"></script>
+    <style amp-custom>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #fff;
+        font-family: 'Nunito', Arial, sans-serif;
+        color: #1a1a1a;
+      }
+      .wrap {
+        max-width: 480px;
+        margin: 0 auto;
+        background: #fff;
+      }
+      .logo {
+        text-align: center;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        padding: 10px 0 20px;
+        text-transform: uppercase;
+      }
+      .logo i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        background: #f7c41f;
+        border-radius: 2px;
+        vertical-align: -2px;
+        margin-right: 4px;
+      }
+      .hero {
+        text-align: center;
+        padding: 0 24px;
+      }
+      .kick {
+        font-size: 12px;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        margin: 0 0 10px;
+        color: #444;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.4;
+        font-weight: 600;
+        margin: 0 0 10px;
+      }
+      .hero p.t {
+        font-size: 12px;
+        margin: 0 0 16px;
+        color: #333;
+      }
+      .btn {
+        display: inline-block;
+        background: #f7c41f;
+        color: #1a1a1a;
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 10px 22px;
+        border: 2px solid #1a1a1a;
+        border-radius: 16px;
+      }
+      .art {
+        position: relative;
+        width: 250px;
+        height: 260px;
+        margin: 26px auto 0;
+      }
+      .blob {
+        position: absolute;
+        left: 30px;
+        top: 30px;
+        width: 210px;
+        height: 220px;
+        border-radius: 50% 50% 45% 55% / 55% 45% 55% 45%;
+        background: #f77bd5;
+      }
+      .art .pic {
+        position: center;
+        top: 0;
+      }
+      .paw {
+        position: absolute;
+        left: 34px;
+        top: 46px;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: #2fb4f0;
+        border: 2px solid #fff;
+      }
+      .heart {
+        position: absolute;
+        right: 20px;
+        top: 4px;
+        color: #f77bd5;
+        font-size: 14px;
+      }
+      .more {
+        background: #fdebc6;
+        margin-top: 6px;
+        padding: 34px 32px 40px;
+        display: flex;
+        gap: 22px;
+        align-items: center;
+      }
+      .more .tx {
+        flex: 1;
+      }
+      .more h2 {
+        font-size: 12px;
+        line-height: 1.5;
+        font-weight: 700;
+        margin: 0 0 12px;
+      }
+      .more p {
+        font-size: 12px;
+        line-height: 1.9;
+        color: #333;
+        margin: 0 0 10px;
+      }
+      .more .btn {
+        font-size: 12px;
+        padding: 9px 18px;
+      }
+      .more .im {
+        flex: 0 0 100px;
+        border: 6px solid #f7c41f;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="logo"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+      <div class="hero">
+        <p class="kick">Friday, Oct 4 · 6 PM</p>
+        <h2><?php echo ucwords($title); ?></h2>
+        <p class="t"><?php echo $meta_description; ?></p>
+        <a class="btn" href="<?php echo $final; ?>">DAFTAR</a>
+        <a class="btn" href="<?php echo $final; ?>">LOGIN</a>
+        <div class="art">
+          <span class="blob"></span><span class="paw"></span><span class="heart">♡</span>
+          <div class="pic"><amp-img src="<?php echo $banner; ?>" width="290" height="210" layout="fixed" alt="Woman cheerfully holding a corgi"></amp-img></div>
+        </div>
+      </div>
+      <div class="more">
+        <div class="tx">
+          <h2>More Than Just Fun &amp;<br />Fetch</h2>
+          <p>
+            Our Dog Community is about more than just socializing pups. It's our way of supporting local rescues and adoption efforts, creating a safe, joyful space for pets and their humans, and strengthening the bond within our welcoming
+            community.
+          </p>
+          <p>Every paw print matters, so come be part of something meaningful.</p>
+          <a class="btn" href="<?php echo $final; ?>">Learn about our mission</a>
+        </div>
+        <div class="im"><amp-img src="<?php echo $banner; ?>" width="100" height="110" layout="responsive" alt="Woman hugging a dog outdoors"></amp-img></div>
+      </div>
+    </div>
+  </body>
+</html>
