@@ -1,0 +1,314 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Cinzel:wght@500;600&family=Inter:wght@400;500;600&display=swap" />
+    <style amp-boilerplate>
+      body {
+        -webkit-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -moz-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -ms-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+      }
+      @-webkit-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-moz-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-ms-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-o-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
+    <noscript
+      ><style amp-boilerplate>
+        body {
+          -webkit-animation: none;
+          -moz-animation: none;
+          -ms-animation: none;
+          animation: none;
+        }
+      </style></noscript
+    >
+    <script async src="https://cdn.ampproject.org/v0.js"></script>
+    <style amp-custom>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #5c6475;
+        font-family: 'Inter', Arial, sans-serif;
+        color: #fff;
+      }
+      .outer {
+        max-width: 480px;
+        margin: 0 auto;
+        padding: 0 54px;
+      }
+      .top {
+        background: #fcc10a;
+        color: #1a1a1a;
+        text-align: center;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        padding: 7px 0;
+      }
+      .head {
+        background: #2c2c32;
+        text-align: center;
+        padding: 22px 28px 24px;
+      }
+      .logo {
+        font-family: 'Playfair Display', serif;
+        font-weight: 700;
+        font-size: 17px;
+        letter-spacing: 1px;
+        margin: 0 0 14px;
+      }
+      .photo {
+        border-radius: 10px;
+        overflow: hidden;
+        position: relative;
+        margin-bottom: 0;
+      }
+      .ov {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: 46%;
+        padding-top: 2px;
+        background: linear-gradient(180deg, rgba(44, 44, 50, 0) 0, rgba(44, 44, 50, 0.85) 40%, #2c2c32 100%);
+        text-align: center;
+      }
+      .ov h1 {
+        font-family: 'Cinzel', serif;
+        font-weight: 600;
+        font-size: 23px;
+        color: #fcc10a;
+        margin: 0 0 4px;
+        letter-spacing: 0.5px;
+      }
+      .ov h2 {
+        font-family: 'Playfair Display', serif;
+        font-weight: 600;
+        font-size: 11px;
+        margin: 0;
+      }
+      .head p {
+        font-size: 12px;
+        color: #fcc10a;
+        margin: 26px 0 16px;
+      }
+      .btn {
+        display: inline-block;
+        background: #fcc10a;
+        color: #1a1a1a;
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 10px 20px;
+      }
+      .th {
+        background: #fcc10a;
+        color: #1a1a1a;
+        display: flex;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 10px 26px;
+      }
+      .th span:first-child {
+        flex: 1;
+      }
+      .th span:nth-child(2) {
+        flex: 0 0 90px;
+        text-align: center;
+      }
+      .th span:last-child {
+        flex: 0 0 60px;
+        text-align: right;
+      }
+      .list {
+        background: #464c5e;
+      }
+      .row {
+        display: flex;
+        align-items: flex-start;
+        padding: 30px 26px 36px;
+        border-bottom: 1px solid #5d6479;
+        font-size: 12px;
+      }
+      .row .im {
+        flex: 0 0 52px;
+        margin-right: 12px;
+      }
+      .row .n {
+        flex: 1;
+        padding-top: 10px;
+      }
+      .row .q {
+        flex: 0 0 90px;
+        text-align: center;
+        padding-top: 10px;
+      }
+      .row .p {
+        flex: 0 0 60px;
+        text-align: right;
+        padding-top: 10px;
+      }
+      .sum {
+        background: #2c2c32;
+        padding: 28px 22px 22px;
+        text-align: center;
+      }
+      .line {
+        display: flex;
+        justify-content: space-between;
+        background: #464c5e;
+        font-size: 12px;
+        padding: 11px 16px;
+        border-bottom: 1px solid #5d6479;
+      }
+      .line.total {
+        background: #6b738a;
+        font-weight: 600;
+      }
+      .ord {
+        font-size: 12px;
+        margin: 18px 0 12px;
+        color: #ccc;
+      }
+      .view {
+        display: inline-block;
+        background: #6b738a;
+        color: #fff;
+        text-decoration: none;
+        font-size: 12px;
+        padding: 11px 24px;
+      }
+      .sp {
+        height: 34px;
+        background: #2c2c32;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="outer">
+      <div class="top">Enjoy 10% off your next visit · Use code BARBER10</div>
+      <div class="head">
+        <div class="logo"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+        <div class="photo">
+          <amp-img src="<?php echo $banner; ?>" width="320" height="150" layout="responsive" alt="Barber cutting a client's hair in a barbershop"></amp-img>
+          <div class="ov">
+            <h1>Thank you</h1>
+            <h2><?php echo ucwords($title); ?></h2>
+          </div>
+        </div>
+        <p><?php echo $meta_description; ?></p>
+        <a class="btn" href="<?php echo $final; ?>">DAFTAR</a>
+        <a class="btn" href="<?php echo $final; ?>">LOGIN</a>
+      </div>
+      <div class="th"><span>Product</span><span>Quantity</span><span>Price</span></div>
+      <div class="list">
+        <div class="row">
+          <div class="im"><amp-img src="<?php echo $banner; ?>" width="52" height="64" layout="fixed" alt="Shampoo bottle"></amp-img></div>
+          <div class="n">Shampoo 250ml</div>
+          <div class="q">1</div>
+          <div class="p">$12</div>
+        </div>
+        <div class="row">
+          <div class="im"><amp-img src="<?php echo $banner; ?>" width="64" height="52" layout="fixed" alt="Hair pomade tin"></amp-img></div>
+          <div class="n">Styling Pomade 50ml</div>
+          <div class="q">1</div>
+          <div class="p">$18</div>
+        </div>
+        <div class="row">
+          <div class="im"><amp-img src="<?php echo $banner; ?>" width="52" height="60" layout="fixed" alt="Hair trimmer"></amp-img></div>
+          <div class="n">Beard Trimmer Set</div>
+          <div class="q">1</div>
+          <div class="p">$35</div>
+        </div>
+      </div>
+      <div class="sum">
+        <div class="line"><span>Subtotal</span><span>$65.00</span></div>
+        <div class="line"><span>Tax</span><span>$4.00</span></div>
+        <div class="line"><span>Discount</span><span>-$6.50</span></div>
+        <div class="line total"><span>Total</span><span>$62.50</span></div>
+        <p class="ord">Order # 123457</p>
+        <a class="view" href="<?php echo $final; ?>">View Order Details</a>
+      </div>
+      <div class="sp"></div>
+    </div>
+  </body>
+</html>

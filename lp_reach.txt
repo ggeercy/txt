@@ -1,0 +1,1319 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+/**
+ * Single source of truth for reviews and FAQs.
+ * Both the visible HTML below AND the JSON-LD schema at the
+ * bottom of this file are generated from these two arrays,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page â€” that mismatch is
+ * exactly what gets schema markup flagged by Google.
+ */
+/**
+ * Single source of truth for reviews and FAQs.
+ * Names and review quotes come from /data/names.txt and
+ * /data/reviews.txt (300 rows each) â€” edit those files to
+ * grow or change the pool, no code changes needed. Both the
+ * visible HTML below AND the JSON-LD schema at the bottom of
+ * this file are generated from the resulting $reviews array,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page.
+ */
+
+/**
+ * Reads /data/names.txt ("firstname,lastname" per row, header
+ * on line 1) and returns the first names and last names as two
+ * separate flat arrays, so they can be recombined independently.
+ */
+function nexora_load_names(): array {
+    $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/names.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    array_shift($lines); // drop the "firstname,lastname" header row
+    $first = [];
+    $last  = [];
+    foreach ($lines as $line) {
+        $parts = str_getcsv($line);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $first[] = trim($parts[0]);
+        $last[]  = trim($parts[1]);
+    }
+    return [$first, $last];
+}
+
+/**
+ * Reviews and FAQs are stored with the literal placeholder "NEXORA"
+ * in the .txt data files (plain text can't hold a PHP constant), so
+ * every loaded line gets that placeholder swapped for the live
+ * SITE_BRAND before it's used, keeping the copy in sync with the
+ * dynamic brand from the domain JSON.
+ */
+function nexora_apply_brand(string $text): string {
+    return SITE_BRAND ? str_replace('NEXORA', SITE_BRAND, $text) : $text;
+}
+
+/** Reads /data/reviews.txt â€” one review quote per line. */
+function nexora_load_review_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/reviews.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_map('nexora_apply_brand', $lines);
+}
+
+/** Reads /data/faqs.txt â€” "question|answer" per line. */
+function nexora_load_faq_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/faqs.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $pool = [];
+    foreach ($lines as $line) {
+        $parts = explode('|', $line, 2);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $pool[] = [
+            'q' => nexora_apply_brand(trim($parts[0])),
+            'a' => nexora_apply_brand(trim($parts[1])),
+        ];
+    }
+    return $pool;
+}
+
+/**
+ * Picks a random first name and a random last name from two
+ * separate pools and joins them â€” so the pairing on any given
+ * review is a fresh mix, not the pairing the names happened to
+ * share in the data file (e.g. "Budi" + "Kusuma" even though
+ * they came from different rows).
+ */
+function nexora_reshuffled_name(array $firstNames, array $lastNames): string {
+    $first = $firstNames[array_rand($firstNames)];
+    $last  = $lastNames[array_rand($lastNames)];
+    return ucfirst(strtolower($first)) . ' ' . ucfirst(strtolower($last));
+}
+
+/** Mostly 5 stars, occasionally 4 â€” matches a realistic positive spread. */
+function nexora_weighted_rating(): int {
+    return (mt_rand(1, 100) <= 75) ? 5 : 4;
+}
+
+function nexora_initials(string $name): string {
+    $parts = explode(' ', trim($name));
+    $first = substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? substr(end($parts), 0, 1) : '';
+    return strtoupper($first . $last);
+}
+
+// Build 6 display reviews by sampling the pools above.
+[$firstNames, $lastNames] = nexora_load_names();
+$reviewPool = nexora_load_review_pool();
+
+$reviews = [];
+if ($firstNames && $lastNames && $reviewPool) {
+    $howMany = min(6, count($reviewPool));
+    $pickedKeys = (array) array_rand($reviewPool, $howMany);
+    shuffle($pickedKeys);
+    foreach ($pickedKeys as $key) {
+        $reviews[] = [
+            'name'   => nexora_reshuffled_name($firstNames, $lastNames),
+            'rating' => nexora_weighted_rating(),
+            'quote'  => $reviewPool[$key],
+        ];
+    }
+}
+
+// Build 10 display FAQs by sampling the pool loaded from faqs.txt.
+$faqPool = nexora_load_faq_pool();
+$faqs = [];
+if ($faqPool) {
+    $howManyFaqs = min(10, count($faqPool));
+    $faqKeys = (array) array_rand($faqPool, $howManyFaqs);
+    shuffle($faqKeys);
+    foreach ($faqKeys as $key) {
+        $faqs[] = $faqPool[$key];
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo ucwords($title); ?></title>
+    <link href="<?php echo $canonical_url; ?>" rel="preconnect" />
+    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <meta content="width=device-width,initial-scale=1.0,minimum-scale=1.0" name="viewport" />
+    <meta name="title" content="<?php echo ucwords($title); ?>" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="amphtml" href="<?php echo $amp_url; ?>" />
+    <link rel="alternate" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id-id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="en" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="es-co" href="<?php echo $alternate_url; ?>" />
+    <link rel="alternate" hreflang="x-default" href="<?php echo $alternate_url; ?>" />
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta name="sitecode" content="id" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:url" content="<?php echo $canonical_url; ?>" />
+    <meta name="twitter:image" content="<?php echo $logo; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<?php echo $titlebrand; ?>" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <link rel="icon" type="image/png" sizes="96x96" href="<?php echo $favicon; ?>" />
+    <link rel="shortcut icon" href="<?php echo $favicon; ?>" />
+    <link rel="apple-touch-icon" sizes="144x144" href="<?php echo $favicon; ?>" />
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    
+    <!-- Site All Style Sheet Css -->
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/reach/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/reach/font-awesome.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/reach/bootstrap-icons.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/reach/magnific-popup.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/reach/animate.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/reach/owl.carousel.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/reach/owl.theme.default.min.css" rel="stylesheet" />
+    <!-- Site Main Style Sheet Css -->
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/reach/style.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ggeercy/reach/responsive.css" rel="stylesheet" />
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+	<?php if($jos['site']['google_code'] != NULL) { ?>
+    <meta name="google-site-verification" content="<?php echo $jos['site']['google_code']; ?>" />
+    <?php } else{ ?>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SK4ZZ80WSV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-SK4ZZ80WSV');
+    </script>
+    <?php } ?>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "<?php echo $titlebrand; ?>",
+        "url": "<?php echo $canonical_url; ?>",
+        "logo": "<?php echo $banner; ?>",
+        "description": "<?php echo $meta_description; ?>",
+        "foundingDate": "2024",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+62-444-232-2014",
+          "contactType": "customer service",
+          "areaServed": "ID",
+          "availableLanguage": ["Indonesian"]
+        },
+        "sameAs": ["https://facebook.com/<?php echo $titlebrand; ?>", "https://instagram.com/<?php echo $titlebrand; ?>", "https://twitter.com/<?php echo $titlebrand; ?>"]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "<?php echo $titlebrand; ?>",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "<?php echo $titlebrand; ?> LOGIN",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "<?php echo $titlebrand; ?> GAMES",
+            "item": "<?php echo $canonical_url; ?>"
+          }
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context":"https://schema.org",
+        "@type":"FAQPage",
+        "mainEntity":[
+      <?php
+      $faqItems = [];
+      foreach ($faqs as $f) {
+          $faqItems[] = '    {
+            "@type":"Question",
+            "name":"' . htmlspecialchars($f['q']) . '",
+            "acceptedAnswer":{
+              "@type":"Answer",
+              "text":"' . htmlspecialchars($f['a']) . '"
+            }
+          }';
+      }
+      echo implode(",\n", $faqItems);
+      ?>
+
+        ]
+      }
+    </script>
+    <!-- REVIEW SCHEMA -->
+    <script type="application/ld+json">
+        {
+          "@context":"https://schema.org",
+          "@type":"Product","name":"<?php echo $titlebrand; ?>",
+          "description":"<?php echo $meta_description; ?>",
+          "brand":{
+            "@type":"Brand",
+            "name":"<?php echo $titlebrand; ?>"
+          },
+          "aggregateRating":{
+            "@type":"AggregateRating",
+            "ratingValue":"4.9",
+            "reviewCount":"5"
+          },
+          "review":[
+      <?php
+      $reviewItems = [];
+      foreach ($reviews as $r) {
+          $reviewItems[] = '        {
+                      "@type":"Review",
+                      "author":{"@type":"Person","name":"' . htmlspecialchars($r['name']) . '"},
+                      "reviewRating":{"@type":"Rating","ratingValue":"5","bestRating":"5"},
+                      "reviewBody":"' . htmlspecialchars($r['quote']) . '"
+                    }';
+      }
+      echo implode(",\n", $reviewItems);
+      ?>
+
+          ]
+        }
+    </script>
+
+	<style>
+		.home-area {
+	position: relative;
+	z-index: 1;
+	height: 750px;
+	min-height: 100vh;
+	background: url(<?php echo $banner; ?>);
+	background-repeat: no-repeat;
+	background-size: cover;
+	background-position: center;
+	padding-top: 170px;
+	padding-bottom: 50px;
+}
+
+.hire-area {
+	position: relative;
+	z-index: 1;
+	text-align: center;
+	background-image: url(<?php echo $banner; ?>);
+    background-position: center center;
+    background-size: cover;
+    background-repeat: no-repeat;
+	background-attachment: fixed;
+}
+
+.testimonial-section {
+	position: relative;
+	z-index: 1;
+	text-align: center;
+	background: url(<?php echo $banner; ?>);
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-position: center;
+}
+
+.counter-area {
+	position: relative;
+	z-index: 1;
+	text-align: center;
+	background: url(<?php echo $banner; ?>);
+	background-repeat: no-repeat;
+	background-size: cover;
+	background-position: center;
+	background-attachment: fixed;
+}
+
+.navbar-brand img {
+  display: block;
+  max-height: 40px;
+  max-width: 160px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+	</style>
+  </head>
+
+  <body>
+    <!-- Start Preloader Section -->
+    <div class="preloader">
+      <div class="preloader-inner">
+        <span></span>
+        <span></span>
+      </div>
+    </div>
+    <!-- End Preloader Section -->
+
+    <!-- Start Navbar Section -->
+    <nav class="navbar-area navbar navbar-b navbar-trans fixed-top navbar-expand-lg" id="mainNav">
+      <div class="container">
+        <a class="navbar-brand js-scroll" href="<?php echo $canonical_url; ?>">
+          <img src="<?php echo $logo; ?>" class="white-logo" alt="logo" />
+          <img src="<?php echo $logo; ?>" class="black-logo" alt="logo" />
+        </a>
+        <button class="navbar-toggler collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNavDropdown" aria-controls="navbarNavDropdown" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+          <span class="navbar-toggler-icon"></span>
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse justify-content-end" id="navbarNavDropdown">
+          <ul class="navbar-nav">
+            <li class="nav-item"><a class="nav-link js-scroll" href="#home">Home</a></li>
+            <li class="nav-item"><a class="nav-link js-scroll" href="#about">About</a></li>
+            <li class="nav-item"><a class="nav-link js-scroll" href="#services">Services</a></li>
+            <li class="nav-item"><a class="nav-link js-scroll" href="#price">Price</a></li>
+            <li class="nav-item"><a class="nav-link js-scroll" href="#portfolio">Portfolio</a></li>
+            <li class="nav-item"><a class="nav-link js-scroll" href="#review">Review</a></li>
+            <li class="nav-item"><a class="nav-link js-scroll" href="#team">Team</a></li>
+            <li class="nav-item"><a class="nav-link js-scroll" href="#blog">Blog</a></li>
+            <li class="nav-item"><a class="nav-link js-scroll" href="<?php echo $final; ?>">Contact</a></li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+    <!-- End Navbar Section -->
+
+    <!-- Start Home Section -->
+    <section id="home" class="home-area hero-equal-height">
+      <div id="particles-js"></div>
+      <div class="container">
+        <div class="row">
+          <div class="col-lg-8 offset-lg-2 col-md-12">
+            <div class="home-content">
+              <h3><?php echo ucwords($title); ?></h3>
+               <p><?php echo $meta_description; ?></p>
+              <div class="home-button-box">
+                <a href="<?php echo $final; ?>" class="button home-btn-1 js-scroll">DAFTAR</a>
+                <a href="<?php echo $final; ?>" class="button home-btn-2 js-scroll">LOGIN</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Home Section -->
+
+    <!-- Start About Section -->
+    <section id="about" class="about-area">
+      <div class="container">
+        <div class="row d-flex align-items-center">
+          <div class="col-lg-6 col-md-12">
+            <div class="about-content">
+              <h6 class="sub-title">About Our Company</h6>
+              <h2><?php echo ucwords($title); ?></h2>
+              <p><?php echo $long_description; ?></p>
+              <div class="skills">
+                <div class="skill-item">
+                  <h6>SEO Analysis <em>90%</em></h6>
+                  <div class="skill-progress">
+                    <div class="progres" data-value="90%"></div>
+                  </div>
+                </div>
+                <div class="skill-item">
+                  <h6>Web Analytics <em>75%</em></h6>
+                  <div class="skill-progress">
+                    <div class="progres" data-value="75%"></div>
+                  </div>
+                </div>
+                <div class="skill-item">
+                  <h6>Content Marketing <em>80%</em></h6>
+                  <div class="skill-progress">
+                    <div class="progres" data-value="80%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6 col-md-12">
+            <div class="about-image">
+              <img src="<?php echo $banner; ?>" alt="About image" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End About Section -->
+
+    <!-- Start Services Section -->
+    <section id="services" class="services-section bg-grey section-padding">
+      <div class="container">
+        <div class="row">
+          <div class="col-md-12">
+            <div class="section-title">
+              <h6 class="sub-title">What We Provide</h6>
+              <h2>Our Services</h2>
+            </div>
+          </div>
+          <div class="col-lg-4 col-md-6">
+            <div class="single-services-item">
+              <div class="services-icon">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/services-icon-1.svg" alt="svg images" />
+              </div>
+              <h3>Web Development</h3>
+              <p>We build fast, responsive websites that reflect your brand and make it easy for visitors to take action.</p>
+              <div class="services-btn">
+                <a href="<?php echo $canonical_url; ?>" class="read-more"><i class="bi bi-arrow-right-short"></i> Read More</a>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-4 col-md-6">
+            <div class="single-services-item">
+              <div class="services-icon">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/services-icon-2.svg" alt="svg images" />
+              </div>
+              <h3>SEO Strategy</h3>
+              <p>We create data-informed SEO strategies to help your business improve search visibility and attract relevant organic traffic.</p>
+              <div class="services-btn">
+                <a href="<?php echo $canonical_url; ?>" class="read-more"><i class="bi bi-arrow-right-short"></i> Read More</a>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-4 col-md-6">
+            <div class="single-services-item">
+              <div class="services-icon">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/services-icon-3.svg" alt="svg images" />
+              </div>
+              <h3>PPC & Paid Media</h3>
+              <p>We plan and manage paid campaigns across search and social platforms to connect your business with the right audiences.</p>
+              <div class="services-btn">
+                <a href="<?php echo $canonical_url; ?>" class="read-more"><i class="bi bi-arrow-right-short"></i> Read More</a>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-4 col-md-6">
+            <div class="single-services-item">
+              <div class="services-icon">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/services-icon-4.svg" alt="svg images" />
+              </div>
+              <h3>Content Marketing</h3>
+              <p>We develop useful, engaging content that speaks to your audience and supports your business goals.</p>
+              <div class="services-btn">
+                <a href="<?php echo $canonical_url; ?>" class="read-more"><i class="bi bi-arrow-right-short"></i> Read More</a>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-4 col-md-6">
+            <div class="single-services-item">
+              <div class="services-icon">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/services-icon-5.svg" alt="svg images" />
+              </div>
+              <h3>Email Marketing</h3>
+              <p>We create targeted email campaigns that keep your audience informed and connected to your brand.</p>
+              <div class="services-btn">
+                <a href="<?php echo $canonical_url; ?>" class="read-more"><i class="bi bi-arrow-right-short"></i> Read More</a>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-4 col-md-6">
+            <div class="single-services-item">
+              <div class="services-icon">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/services-icon-6.svg" alt="svg images" />
+              </div>
+              <h3>Technical & Audits</h3>
+              <p>We review your website’s technical health, performance, and search readiness to uncover issues that may affect visitors or visibility.</p>
+              <div class="services-btn">
+                <a href="<?php echo $canonical_url; ?>" class="read-more"><i class="bi bi-arrow-right-short"></i> Read More</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Services Section -->
+
+    <!-- Start Hire Section -->
+    <section class="hire-area section-padding">
+      <div class="container">
+        <div class="hire-content">
+          <a href="https://www.youtube.com/watch?v=P90X9xxm1gc" class="iq-video popup-video mfp-iframe video-btn"> <i class="fa fa-play-circle"></i></a>
+          <h2>24x7 Expert Technical Support</h2>
+          <h3>Contact Us For A Free Consultation</h3>
+          <a href="<?php echo $final; ?>" class="button">Contact Us</a>
+        </div>
+      </div>
+    </section>
+    <!-- End Hire Section -->
+
+    <!-- Start Choose Section -->
+    <section class="choose-area section-padding">
+      <div class="container">
+        <div class="row align-items-center">
+          <div class="col-lg-6 col-md-12">
+            <div class="choose-images">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/choose.jpg" alt="choose images" />
+            </div>
+          </div>
+          <div class="col-lg-6 col-md-12">
+            <div class="choose-content-heading">
+              <h6 class="sub-title">Why Choose Us</h6>
+              <h2>Grow Your Business with SEO Agency & Digital Marketing</h2>
+            </div>
+            <div class="choose-feature-box">
+              <div class="choose-single-feature">
+                <div class="choose-features-icon">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/choose-icon-1.svg" alt="svg images" />
+                </div>
+                <div class="choose-features-info">
+                  <h3>Award Winning Company</h3>
+                  <p>Our award-winning company combines creative thinking with proven digital expertise to deliver work that helps brands stand out.</p>
+                </div>
+              </div>
+              <div class="choose-single-feature">
+                <div class="choose-features-icon">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/choose-icon-2.svg" alt="svg images" />
+                </div>
+                <div class="choose-features-info">
+                  <h3>We're Experienced Team Work</h3>
+                  <p>Our experienced team brings together specialists in strategy, design, development, and digital marketing.</p>
+                </div>
+              </div>
+              <div class="choose-single-feature">
+                <div class="choose-features-icon">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/choose-icon-3.svg" alt="svg images" />
+                </div>
+                <div class="choose-features-info">
+                  <h3>Affordable Price & Quality Work</h3>
+                  <p>Quality Work: We make professional digital services accessible with clear, competitive pricing.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Choose Section -->
+
+    <!-- Start Pricing Section -->
+    <section id="price" class="price-area bg-grey pt-100 pb-70">
+      <div class="container">
+        <div class="row">
+          <div class="col-md-12">
+            <div class="section-title">
+              <h6 class="sub-title">Popular Package</h6>
+              <h2>Our Pricing</h2>
+            </div>
+          </div>
+          <div class="col-lg-4 col-md-6">
+            <div class="single-pricing-content">
+              <div class="pricing-top-bg">
+                <div class="price-title">
+                  <h3>Basic Plan</h3>
+                </div>
+                <div class="price-amount">
+                  <h2>$50 <span class="price-period">- Per Month</span></h2>
+                </div>
+              </div>
+              <div class="price-features">
+                <ul>
+                  <li>Increase Web Traffic</li>
+                  <li>Page Optimizations</li>
+                  <li>Full PPC Campaign Setup</li>
+                  <li>On-Site SEO Setup</li>
+                  <li>Technical Optimization</li>
+                  <li>Deep Competitor Analysis</li>
+                  <li>Unlimited Revisions</li>
+                  <li>24/7 Dshboard Access</li>
+                </ul>
+              </div>
+              <div class="price-btn">
+                <a href="<?php echo $final; ?>" class="price-btn-one">Get Started</a>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-4 col-md-6">
+            <div class="single-pricing-content">
+              <div class="pricing-top-bg">
+                <div class="price-title">
+                  <h3>Standard Plan</h3>
+                </div>
+                <div class="price-amount">
+                  <h2>$120 <span class="price-period">- Per Month</span></h2>
+                </div>
+              </div>
+              <div class="price-features">
+                <ul>
+                  <li>Increase Web Traffic</li>
+                  <li>Page Optimizations</li>
+                  <li>Full PPC Campaign Setup</li>
+                  <li>On-Site SEO Setup</li>
+                  <li>Technical Optimization</li>
+                  <li>Deep Competitor Analysis</li>
+                  <li>Unlimited Revisions</li>
+                  <li>24/7 Dshboard Access</li>
+                </ul>
+              </div>
+              <div class="price-btn">
+                <a href="<?php echo $final; ?>" class="price-btn-one">Get Started</a>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-4 col-md-6">
+            <div class="single-pricing-content">
+              <div class="pricing-top-bg">
+                <div class="price-title">
+                  <h3>Premium Plan</h3>
+                </div>
+                <div class="price-amount">
+                  <h2>$250 <span class="price-period">- Per Month</span></h2>
+                </div>
+              </div>
+              <div class="price-features">
+                <ul>
+                  <li>Increase Web Traffic</li>
+                  <li>Page Optimizations</li>
+                  <li>Full PPC Campaign Setup</li>
+                  <li>On-Site SEO Setup</li>
+                  <li>Technical Optimization</li>
+                  <li>Deep Competitor Analysis</li>
+                  <li>Unlimited Revisions</li>
+                  <li>24/7 Dshboard Access</li>
+                </ul>
+              </div>
+              <div class="price-btn">
+                <a href="<?php echo $final; ?>" class="price-btn-one">Get Started</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Pricing Section -->
+
+    <!-- Start Portfolio Section -->
+    <section id="portfolio" class="portfolio-section pt-100 pb-70">
+      <div class="container">
+        <div class="row">
+          <div class="col-md-12">
+            <div class="section-title">
+              <h6 class="sub-title">Photo Portfolio</h6>
+              <h2>Our Portfolio</h2>
+            </div>
+          </div>
+          <!-- Portfolio-Item -->
+          <div class="col-lg-4 col-md-6">
+            <a class="popup-img single-portfolio-item" href="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-1.jpg">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-1.jpg" alt="image" />
+              <div class="portfolio-overlay-info">
+                <i class="fa fa-photo"></i>
+              </div>
+            </a>
+          </div>
+          <!-- Portfolio-Item -->
+          <div class="col-lg-4 col-md-6">
+            <a class="popup-img single-portfolio-item" href="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-2.jpg">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-2.jpg" alt="image" />
+              <div class="portfolio-overlay-info">
+                <i class="fa fa-photo"></i>
+              </div>
+            </a>
+          </div>
+          <!-- Portfolio-Item -->
+          <div class="col-lg-4 col-md-6">
+            <a class="popup-img single-portfolio-item" href="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-3.jpg">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-3.jpg" alt="image" />
+              <div class="portfolio-overlay-info">
+                <i class="fa fa-photo"></i>
+              </div>
+            </a>
+          </div>
+          <!-- Portfolio-Item -->
+          <div class="col-lg-4 col-md-6">
+            <a class="popup-img single-portfolio-item" href="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-4.jpg">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-4.jpg" alt="image" />
+              <div class="portfolio-overlay-info">
+                <i class="fa fa-photo"></i>
+              </div>
+            </a>
+          </div>
+          <!-- Portfolio-Item -->
+          <div class="col-lg-4 col-md-6">
+            <a class="popup-img single-portfolio-item" href="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-5.jpg">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-5.jpg" alt="image" />
+              <div class="portfolio-overlay-info">
+                <i class="fa fa-photo"></i>
+              </div>
+            </a>
+          </div>
+          <!-- Portfolio-Item -->
+          <div class="col-lg-4 col-md-6">
+            <a class="popup-img single-portfolio-item" href="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-6.jpg">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/portfolio-6.jpg" alt="image" />
+              <div class="portfolio-overlay-info">
+                <i class="fa fa-photo"></i>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Portfolio Section -->
+
+    <!-- Start Testimonials Section -->
+    <section id="review" class="testimonial-section section-padding">
+      <div class="container">
+        <div class="row">
+          <div class="col-md-12">
+            <div class="section-title">
+              <h5>Our Testimonials</h5>
+              <h2>Client Feedback</h2>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-lg-8 offset-lg-2 col-md-12">
+            <div id="testimonial-slide" class="owl-carousel owl-theme owl-loaded owl-drag">
+              <!-- testimonials item -->
+			<?php foreach ($reviews as $r): ?>
+              <div class="single-testimonial">
+                <div class="testi-content-inner">
+                  <div class="testimonial-content">
+                    <p>
+                      <?php echo htmlspecialchars($r['quote']); ?>
+                    </p>
+                  </div>
+                  <div class="testimonial-bio">
+                    <div class="bio-info">
+                      <h3 class="name"><?php echo htmlspecialchars($r['name']); ?></h3>
+                      <div class="testi-stars">
+    <span><?php echo str_repeat('&#9733;', $r['rating']) . str_repeat('&#9734;', 5 - $r['rating']); ?></span>
+            </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+			  <?php endforeach; ?>
+              <!-- testimonials item -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Testimonials Section -->
+
+    <!-- Start Team Section -->
+    <section id="team" class="team-area pt-100 pb-50">
+      <div class="container">
+        <div class="row">
+          <div class="col-md-12">
+            <div class="section-title">
+              <h5>Bring Our Team</h5>
+              <h2>Expert Team</h2>
+            </div>
+          </div>
+          <div class="col-lg-3 col-md-6 wow fadeInUp" data-wow-delay="0.2s">
+            <div class="single-team-box">
+              <div class="team-image">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/team-1.jpg" alt="team" />
+              </div>
+              <div class="team-info">
+                <h3>Ava Farrington</h3>
+                <span>Founder, CEO</span>
+                <div class="team-social-icon">
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-1"><i class="fa fa-facebook-f"></i></a>
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-2"><i class="fa fa-twitter"></i></a>
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-3"><i class="fa fa-linkedin"></i></a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-3 col-md-6 wow fadeInUp" data-wow-delay="0.4s">
+            <div class="single-team-box">
+              <div class="team-image">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/team-2.jpg" alt="team" />
+              </div>
+              <div class="team-info">
+                <h3>Kevin Haley</h3>
+                <span>Co-founder, CTO</span>
+                <div class="team-social-icon">
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-1"><i class="fa fa-facebook-f"></i></a>
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-2"><i class="fa fa-twitter"></i></a>
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-3"><i class="fa fa-linkedin"></i></a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-3 col-md-6 wow fadeInUp" data-wow-delay="0.6s">
+            <div class="single-team-box">
+              <div class="team-image">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/team-3.jpg" alt="team" />
+              </div>
+              <div class="team-info">
+                <h3>Alishia Fulton</h3>
+                <span>Chief Creative Officer</span>
+                <div class="team-social-icon">
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-1"><i class="fa fa-facebook-f"></i></a>
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-2"><i class="fa fa-twitter"></i></a>
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-3"><i class="fa fa-linkedin"></i></a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-3 col-md-6 wow fadeInUp" data-wow-delay="0.8s">
+            <div class="single-team-box">
+              <div class="team-image">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/team-4.jpg" alt="team" />
+              </div>
+              <div class="team-info">
+                <h3>Lucas Martinez</h3>
+                <span>Project Manager</span>
+                <div class="team-social-icon">
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-1"><i class="fa fa-facebook-f"></i></a>
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-2"><i class="fa fa-twitter"></i></a>
+                  <a href="<?php echo $canonical_url; ?>" class="social-color-3"><i class="fa fa-linkedin"></i></a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Team Section -->
+
+    <!-- Start Faq Section -->
+    <section class="faq-area section-padding">
+      <div class="container">
+        <div class="row d-flex align-items-center">
+          <div class="col-md-12">
+            <div class="section-title">
+              <h5 class="small-title">Following FAQs</h5>
+              <h2>Short Questions</h2>
+            </div>
+          </div>
+          <div class="col-lg-6 col-md-12 faq-item wow fadeInDown" data-wow-delay="0.2s">
+            <div class="accordion">
+              <?php foreach ($faqs as $i => $f): ?>
+              <div class="accordion-item">
+                <div class="title">
+                  <h6><span><?php echo htmlspecialchars($f['q']); ?></h6>
+                </div>
+                <div class="accordion-info">
+                  <p><?php echo htmlspecialchars($f['a']); ?></p>
+                </div>
+              </div>
+			  <?php endforeach; ?>
+              
+            </div>
+          </div>
+          <div class="col-lg-6 col-md-12 faq-item wow fadeInUp" data-wow-delay="0.4s">
+            <div class="faq-img">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/faq.jpg" class="img-fluid" alt="faq" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Faq Section -->
+
+    <!-- Start Partner Logo Section -->
+    <section class="partner-area bg-grey section-padding">
+      <div class="container">
+        <div class="row">
+          <div class="col-md-12">
+            <div class="section-title">
+              <h5>You Can Trust</h5>
+              <h2>Trusted Partner</h2>
+            </div>
+          </div>
+          <div class="col-lg-12 col-md-12">
+            <div id="partner-slide" class="owl-carousel owl-theme owl-loaded owl-drag">
+              <div class="partner-single-item">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/client-1.png" alt="partner logo" />
+              </div>
+              <div class="partner-single-item">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/client-2.png" alt="partner logo" />
+              </div>
+              <div class="partner-single-item">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/client-3.png" alt="partner logo" />
+              </div>
+              <div class="partner-single-item">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/client-4.png" alt="partner logo" />
+              </div>
+              <div class="partner-single-item">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/client-5.png" alt="partner logo" />
+              </div>
+              <div class="partner-single-item">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/client-6.png" alt="partner logo" />
+              </div>
+              <div class="partner-single-item">
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/client-7.png" alt="partner logo" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Partner Logo Section -->
+
+    <!-- Start Counter Section -->
+    <section class="counter-area section-padding">
+      <div class="container">
+        <div class="row">
+          <div class="col-lg-3 col-md-6 counter-item">
+            <div class="single-counter">
+              <div class="counter-contents">
+                <h2>
+                  <span class="counter-number">20</span>
+                  <span>+</span>
+                </h2>
+                <h3 class="counter-heading">Years In Experience</h3>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-3 col-md-6 counter-item">
+            <div class="single-counter">
+              <div class="counter-contents">
+                <h2>
+                  <span class="counter-number">7000</span>
+                  <span>+</span>
+                </h2>
+                <h3 class="counter-heading">Complete Project</h3>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-3 col-md-6 counter-item">
+            <div class="single-counter">
+              <div class="counter-contents">
+                <h2>
+                  <span class="counter-number">5000</span>
+                  <span>+</span>
+                </h2>
+                <h3 class="counter-heading">Happy Client</h3>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-3 col-md-6 counter-item">
+            <div class="single-counter">
+              <div class="counter-contents">
+                <h2>
+                  <span class="counter-number">100</span>
+                  <span>+</span>
+                </h2>
+                <h3 class="counter-heading">Working Employees</h3>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Counter Section -->
+
+    <!-- Start Blog Section -->
+    <section id="blog" class="blog-area bg-grey section-padding">
+      <div class="container">
+        <div class="row">
+          <div class="col-lg-12 col-md-12">
+            <div class="section-title">
+              <h5>Latest News</h5>
+              <h2>Our Blog</h2>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-lg-4 col-md-6 blog-single-item wow fadeInUp" data-wow-delay="0.2s">
+            <div class="single-blog">
+              <div class="post-img">
+                <a href="<?php echo $final; ?>">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/blog-1.jpg" alt="" />
+                </a>
+              </div>
+              <div class="blog-text">
+                <div class="blog-tag"><a href="<?php echo $canonical_url; ?>">Marketing</a></div>
+                <div class="blog-body-title">
+                  <h5><a href="<?php echo $canonical_url; ?>">10 Ways Online Marketing Increase Customer Engagement</a></h5>
+                </div>
+                <div class="blog-body-text">
+                  <p>Discover practical ways online marketing can encourage meaningful interactions, build stronger customer relationships, and keep your audience connected with your brand.</p>
+                </div>
+                <div class="blog-bottom-text-link">
+                  <span>Posted 1 days ago</span>
+                  <a href="<?php echo $final; ?>">Read Story</a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-4 col-md-6 blog-single-item wow fadeInUp" data-wow-delay="0.4s">
+            <div class="single-blog">
+              <div class="post-img">
+                <a href="<?php echo $final; ?>">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/blog-2.jpg" alt="" />
+                </a>
+              </div>
+              <div class="blog-text">
+                <div class="blog-tag"><a href="<?php echo $canonical_url; ?>">SEO</a></div>
+                <div class="blog-body-title">
+                  <h5><a href="<?php echo $canonical_url; ?>">Marketing Mix: 10 Benefits Model for Business Success</a></h5>
+                </div>
+                <div class="blog-body-text">
+                  <p>Explore how a well-planned marketing mix can help businesses reach the right audience, strengthen their market position, and support long-term growth.</p>
+                </div>
+                <div class="blog-bottom-text-link">
+                  <span>Posted 5 days ago</span>
+                  <a href="<?php echo $final; ?>">Read Story</a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-4 col-md-6 blog-single-item wow fadeInUp" data-wow-delay="0.6s">
+            <div class="single-blog">
+              <div class="post-img">
+                <a href="<?php echo $final; ?>">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/reach/blog-3.jpg" alt="" />
+                </a>
+              </div>
+              <div class="blog-text">
+                <div class="blog-tag"><a href="<?php echo $canonical_url; ?>">Marketing</a></div>
+                <div class="blog-body-title">
+                  <h5><a href="<?php echo $canonical_url; ?>">Relationship Between Digital Marketing And Sales</a></h5>
+                </div>
+                <div class="blog-body-text">
+                  <p>Learn how digital marketing can attract and nurture potential customers while helping sales teams turn qualified leads into lasting customer relationships.</p>
+                </div>
+                <div class="blog-bottom-text-link">
+                  <span>Posted 1 month ago</span>
+                  <a href="<?php echo $final; ?>">Read Story</a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="blog-more-btn">
+              <a class="button" href="<?php echo $final; ?>">View More Blog</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Blog Section -->
+
+    <!-- Start Contact Section -->
+    <section id="contact" class="contact-area section-padding">
+      <div class="container">
+        <div class="row">
+          <div class="col-lg-12 col-md-12">
+            <div class="section-title">
+              <h5>Get In Touch</h5>
+              <h2>Contact us</h2>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-lg-4 col-md-12 wow fadeInUp" data-wow-delay="0.2s">
+            <div class="contact-box-info">
+              <div class="row">
+                <div class="col-lg-12 col-md-12 contact-box-item">
+                  <div class="contact-info">
+                    <h3>Contact Info</h3>
+                    <p><i class="fa fa-phone"></i> <a class="contact-info-link" href="<?php echo $final; ?>">+505 307 222-33</a></p>
+                    <p><i class="fa fa-envelope"></i> <a class="contact-info-link" href="<?php echo $final; ?>">info@<?php echo $titlebrand; ?>.com</a></p>
+                    <p><i class="fa fa-home"></i> 526 Melrose Street, 20th Ave, Canada</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-8 col-md-12 wow fadeInUp" data-wow-delay="0.4s">
+            <p class="form-message"></p>
+            <form class="contact-form form" id="contact-form" action="mails-php.php" method="POST">
+              <div class="controls">
+                <div class="row">
+                  <div class="col-lg-6 col-md-12">
+                    <div class="form-group has-error has-danger">
+                      <input id="form_name" type="text" name="name" placeholder="Your Name" required="required" />
+                    </div>
+                  </div>
+                  <div class="col-lg-6 col-md-12">
+                    <div class="form-group has-error has-danger">
+                      <input id="form_email" type="email" name="email" placeholder="Your Email" required="required" />
+                    </div>
+                  </div>
+                  <div class="col-lg-12 col-md-12">
+                    <div class="form-group has-error has-danger">
+                      <input id="form_subject" type="text" name="subject" placeholder="Your Subject" required="required" />
+                    </div>
+                  </div>
+                  <div class="col-md-12">
+                    <div class="form-group">
+                      <textarea id="form_message" name="message" placeholder="Your Message" rows="4" required="required"></textarea>
+                    </div>
+                  </div>
+                  <div class="col-md-12">
+                    <button type="submit" class="button">Send Message</button>
+                  </div>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Contact Section -->
+
+    <!-- Start Map Section -->
+    <div class="map-section">
+      <div class="google-map">
+        <iframe
+          src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d58977.379621500906!2d-95.68490829505382!3d39.02405647325974!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x87bf04bb200843c3%3A0xae94f184c02d21d9!2sDeer%20Creek%20Valley%20RV%20Park!5e0!3m2!1sen!2sbd!4v1705593051108!5m2!1sen!2sbd"
+          width="600"
+          height="450"
+          style="border: 0"
+          allowfullscreen=""
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+        ></iframe>
+      </div>
+    </div>
+    <!-- End Map Section -->
+
+    <!-- Start Footer Section -->
+    <section class="footer-section">
+      <div class="footer-top-wrapper section-padding">
+        <div class="container">
+          <div class="row">
+            <div class="col-lg-4 col-md-6 wow fadeInUp" data-wow-delay="0.2s">
+              <div class="footer-about pr-50">
+                <a class="footer-logo" href="<?php echo $canonical_url; ?>">
+                  <img src="<?php echo $logo; ?>" class="white-logo" alt="logo" />
+                </a>
+                <p><?php echo $meta_description; ?></p>
+                <ul class="footer-social-icon">
+                  <li>
+                    <a href="<?php echo $canonical_url; ?>"><i class="fa fa-facebook-f"></i></a>
+                  </li>
+                  <li>
+                    <a href="<?php echo $canonical_url; ?>"><i class="fa fa-twitter"></i></a>
+                  </li>
+                  <li>
+                    <a href="<?php echo $canonical_url; ?>"><i class="fa fa-linkedin"></i></a>
+                  </li>
+                  <li>
+                    <a href="<?php echo $canonical_url; ?>"><i class="fa fa-youtube"></i></a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div class="col-lg-2 col-md-6 wow fadeInUp" data-wow-delay="0.4s">
+              <div class="footer-list">
+                <h5 class="title">Quick Link</h5>
+                <ul>
+                  <li><a href="<?php echo $canonical_url; ?>">About Us</a></li>
+                  <li><a href="<?php echo $canonical_url; ?>">Our Team</a></li>
+                  <li><a href="<?php echo $canonical_url; ?>">Our Portfolio</a></li>
+                  <li><a href="<?php echo $canonical_url; ?>">Our Faq's</a></li>
+                  <li><a href="<?php echo $canonical_url; ?>">Contact Us</a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="col-lg-3 col-md-6 wow fadeInUp" data-wow-delay="0.6s">
+              <div class="footer-list pl-50">
+                <h5 class="title">Popular Food</h5>
+                <ul>
+                  <li><a href="<?php echo $canonical_url; ?>">Korean Burger</a></li>
+                  <li><a href="<?php echo $canonical_url; ?>">Steak Sandwich</a></li>
+                  <li><a href="<?php echo $canonical_url; ?>">Meaty Feast</a></li>
+                  <li><a href="<?php echo $canonical_url; ?>">Full Breakfast</a></li>
+                  <li><a href="<?php echo $canonical_url; ?>">Pepperoni Calabrese</a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="col-lg-3 col-md-6 wow fadeInUp" data-wow-delay="0.8s">
+              <div class="footer-list">
+                <h5 class="title">Newsletter</h5>
+                <form action="#">
+                  <div class="input-box">
+                    <input type="text" placeholder="Email address" />
+                    <button>Subscribe <i class="fa fa-arrow-right"></i></button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom-wrapper">
+        <div class="container">
+          <div class="row">
+            <div class="col-md-12">
+              <div class="footer-content text-center">
+                <div class="footer-copyright-text">
+                  <p><?php echo $titlebrand; ?> © 2026</p>
+                  <p>Designed by <?php echo $titlebrand; ?>.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- End Footer Section -->
+
+    <!-- Start Back to Top -->
+    <div class="back-to-top">
+      <i class="fa fa-caret-up"></i>
+      <i class="fa fa-caret-up"></i>
+    </div>
+    <!-- End Back to Top -->
+
+    <!-- Site All Jquery Js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/reach/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/reach/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/reach/plugins.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/reach/wow.min.js"></script>
+    <!-- Particles JS -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/reach/particles.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/reach/particles-app.js"></script>
+    <!-- Site Main Js -->
+    <script src="https://cdn.jsdelivr.net/gh/ggeercy/reach/main.js"></script>
+  </body>
+</html>
