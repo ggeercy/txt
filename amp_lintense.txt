@@ -1,0 +1,354 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" />
+    <style amp-boilerplate>
+      body {
+        -webkit-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -moz-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -ms-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+      }
+      @-webkit-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-moz-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-ms-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-o-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
+    <noscript
+      ><style amp-boilerplate>
+        body {
+          -webkit-animation: none;
+          -moz-animation: none;
+          -ms-animation: none;
+          animation: none;
+        }
+      </style></noscript
+    >
+    <script async src="https://cdn.ampproject.org/v0.js"></script>
+    <style amp-custom>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #fff;
+        font-family: 'Poppins', Arial, sans-serif;
+        color: #222;
+      }
+      .wrap {
+        max-width: 480px;
+        margin: 0 auto;
+        background: #fff;
+      }
+      .pre {
+        text-align: center;
+        font-size: 12px;
+        color: #999;
+        padding: 6px 0;
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 30px;
+        font-size: 12px;
+      }
+      .nav .brand {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-weight: 600;
+      }
+      .nav .brand i {
+        display: block;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #222;
+      }
+      .hero {
+        background: #b4def5;
+        text-align: center;
+        padding: 20px 30px 30px;
+        position: relative;
+      }
+      .stage {
+        position: relative;
+        height: 250px;
+        margin: 0 auto;
+      }
+      .sun {
+        position: absolute;
+        left: 50%;
+        top: 10px;
+        width: 190px;
+        height: 190px;
+        margin-left: -95px;
+        border-radius: 50%;
+        background: #f98a1c;
+        box-shadow: 0 0 0 14px rgba(255, 255, 255, 0.35);
+      }
+      .stage amp-img {
+        position: absolute;
+        left: 50%;
+        margin-left: -114px;
+        top: 20px;
+      }
+      .pedestal {
+        position: absolute;
+        left: 50%;
+        margin-left: -108px;
+        bottom: 2px;
+        width: 216px;
+        height: 70px;
+        border-radius: 50%;
+        background: #3b1a55;
+        border: 2px solid #f061d4;
+        box-shadow:
+          0 8px 0 #2a1040,
+          0 0 14px #f061d4;
+      }
+      .badge {
+        position: absolute;
+        right: 20px;
+        top: 18px;
+        width: 52px;
+        height: 52px;
+        background: #b53bd4;
+        color: #fff;
+        font-weight: 700;
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        clip-path: polygon(50% 0, 60% 12%, 75% 6%, 78% 22%, 94% 25%, 88% 40%, 100% 52%, 88% 62%, 94% 78%, 78% 80%, 74% 96%, 60% 90%, 50% 100%, 40% 90%, 26% 96%, 22% 80%, 6% 78%, 12% 62%, 0 52%, 12% 40%, 6% 25%, 22% 22%, 25% 6%, 40% 12%);
+      }
+      .hero small {
+        display: block;
+        font-size: 12px;
+        color: #fff;
+        margin: 10px 0 6px;
+      }
+      .hero h1 {
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: 1px;
+        color: #fff;
+        margin: 0 0 10px;
+      }
+      .hero p {
+        font-size: 12px;
+        line-height: 1.9;
+        color: #eaf6fd;
+        margin: 0 6px 16px;
+      }
+      .btn {
+        display: inline-block;
+        background: #fff;
+        color: #f98a1c;
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 10px 24px;
+        border-radius: 14px;
+      }
+      .drop {
+        height: 30px;
+        background: #b4def5;
+        border-radius: 0 0 50% 50% / 0 0 100% 100%;
+        width: 46px;
+        margin: -1px auto 0;
+      }
+      .feat {
+        display: flex;
+        gap: 24px;
+        align-items: center;
+        padding: 30px 34px 0;
+      }
+      .feat.rev {
+        flex-direction: row-reverse;
+        padding-top: 28px;
+        padding-bottom: 30px;
+      }
+      .feat .c {
+        flex: 0 0 126px;
+        height: 126px;
+        border-radius: 50%;
+        overflow: hidden;
+        background: #2a2020;
+      }
+      .feat .tx {
+        flex: 1;
+      }
+      .feat h2 {
+        font-size: 12px;
+        line-height: 1.5;
+        font-weight: 600;
+        color: #d62fb0;
+        margin: 0 0 8px;
+      }
+      .feat p {
+        font-size: 12px;
+        line-height: 1.9;
+        color: #444;
+        margin: 0;
+      }
+      .orange {
+        background: #f98a1c;
+        padding: 30px 28px 36px;
+        display: flex;
+        gap: 18px;
+        align-items: center;
+        position: relative;
+        margin-top: 10px;
+      }
+      .orange .im {
+        flex: 0 0 130px;
+        border-radius: 2px;
+        overflow: hidden;
+      }
+      .orange .tx {
+        flex: 1;
+        color: #fff;
+      }
+      .orange h3 {
+        font-size: 12px;
+        font-weight: 600;
+        margin: 0 0 8px;
+      }
+      .orange p {
+        font-size: 12px;
+        line-height: 1.9;
+        margin: 0;
+      }
+      .tail {
+        height: 36px;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="logo"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+      <div class="pre">View in browser | Unsubscribe</div>
+      <div class="nav">
+        <div>© <?php echo $titlebrand; ?> Team</div>
+        <div class="brand">
+          <i></i
+          ><?php echo $titlebrand; ?>
+        </div>
+      </div>
+      <div class="hero">
+        <div class="stage">
+          <span class="sun"></span>
+          <span class="pedestal"></span>
+          <amp-img src="<?php echo $banner; ?>" width="228" height="150" layout="fixed" alt="Black off-road SUV on a lit pedestal"></amp-img>
+          <span class="badge">35%</span>
+        </div>
+
+        <small>Enjoy this amazing offer for</small>
+        <a class="btn" href="<?php echo $final; ?>">DAFTAR</a>
+        <a class="btn" href="<?php echo $final; ?>">LOGIN</a>
+        <h2><?php echo ucwords($title); ?></h2>
+        <p><?php echo $meta_description; ?></p>
+      </div>
+      <div class="drop"></div>
+      <div class="feat">
+        <div class="c"><amp-img src="<?php echo $banner; ?>" width="126" height="126" layout="responsive" alt="Close-up of an SUV headlight"></amp-img></div>
+        <div class="tx">
+          <h2>Built for every<br />adventure</h2>
+          <p>Rugged style meets everyday comfort. Explore our full range of vehicles designed to take you anywhere you want to go, with confidence on every road.</p>
+        </div>
+      </div>
+      <div class="feat rev">
+        <div class="c"><amp-img src="<?php echo $banner; ?>" width="126" height="126" layout="responsive" alt="Side view of a black SUV door"></amp-img></div>
+        <div class="tx">
+          <h2>Built for the<br />journey ahead</h2>
+          <p>With premium details inside and out, every drive feels special. Find out how our latest models can elevate your day-to-day.</p>
+        </div>
+      </div>
+      <div class="orange">
+        <div class="im"><amp-img src="<?php echo $banner; ?>" width="130" height="130" layout="responsive" alt="Black SUV parked at sunset"></amp-img></div>
+        <div class="tx">
+          <h3>Get flying good deals</h3>
+          <p><?php echo $meta_description; ?></p>
+        </div>
+      </div>
+      <div class="tail"></div>
+    </div>
+  </body>
+</html>
