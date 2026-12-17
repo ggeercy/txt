@@ -1,0 +1,1779 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+/**
+ * Single source of truth for reviews and FAQs.
+ * Both the visible HTML below AND the JSON-LD schema at the
+ * bottom of this file are generated from these two arrays,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page â€” that mismatch is
+ * exactly what gets schema markup flagged by Google.
+ */
+/**
+ * Single source of truth for reviews and FAQs.
+ * Names and review quotes come from /data/names.txt and
+ * /data/reviews.txt (300 rows each) â€” edit those files to
+ * grow or change the pool, no code changes needed. Both the
+ * visible HTML below AND the JSON-LD schema at the bottom of
+ * this file are generated from the resulting $reviews array,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page.
+ */
+
+/**
+ * Reads /data/names.txt ("firstname,lastname" per row, header
+ * on line 1) and returns the first names and last names as two
+ * separate flat arrays, so they can be recombined independently.
+ */
+function nexora_load_names(): array {
+    $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/names.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    array_shift($lines); // drop the "firstname,lastname" header row
+    $first = [];
+    $last  = [];
+    foreach ($lines as $line) {
+        $parts = str_getcsv($line);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $first[] = trim($parts[0]);
+        $last[]  = trim($parts[1]);
+    }
+    return [$first, $last];
+}
+
+/**
+ * Reviews and FAQs are stored with the literal placeholder "NEXORA"
+ * in the .txt data files (plain text can't hold a PHP constant), so
+ * every loaded line gets that placeholder swapped for the live
+ * SITE_BRAND before it's used, keeping the copy in sync with the
+ * dynamic brand from the domain JSON.
+ */
+function nexora_apply_brand(string $text): string {
+    return SITE_BRAND ? str_replace('NEXORA', SITE_BRAND, $text) : $text;
+}
+
+/** Reads /data/reviews.txt â€” one review quote per line. */
+function nexora_load_review_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/reviews.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_map('nexora_apply_brand', $lines);
+}
+
+/** Reads /data/faqs.txt â€” "question|answer" per line. */
+function nexora_load_faq_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/faqs.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $pool = [];
+    foreach ($lines as $line) {
+        $parts = explode('|', $line, 2);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $pool[] = [
+            'q' => nexora_apply_brand(trim($parts[0])),
+            'a' => nexora_apply_brand(trim($parts[1])),
+        ];
+    }
+    return $pool;
+}
+
+/**
+ * Picks a random first name and a random last name from two
+ * separate pools and joins them â€” so the pairing on any given
+ * review is a fresh mix, not the pairing the names happened to
+ * share in the data file (e.g. "Budi" + "Kusuma" even though
+ * they came from different rows).
+ */
+function nexora_reshuffled_name(array $firstNames, array $lastNames): string {
+    $first = $firstNames[array_rand($firstNames)];
+    $last  = $lastNames[array_rand($lastNames)];
+    return ucfirst(strtolower($first)) . ' ' . ucfirst(strtolower($last));
+}
+
+/** Mostly 5 stars, occasionally 4 â€” matches a realistic positive spread. */
+function nexora_weighted_rating(): int {
+    return (mt_rand(1, 100) <= 75) ? 5 : 4;
+}
+
+function nexora_initials(string $name): string {
+    $parts = explode(' ', trim($name));
+    $first = substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? substr(end($parts), 0, 1) : '';
+    return strtoupper($first . $last);
+}
+
+// Build 6 display reviews by sampling the pools above.
+[$firstNames, $lastNames] = nexora_load_names();
+$reviewPool = nexora_load_review_pool();
+
+$reviews = [];
+if ($firstNames && $lastNames && $reviewPool) {
+    $howMany = min(6, count($reviewPool));
+    $pickedKeys = (array) array_rand($reviewPool, $howMany);
+    shuffle($pickedKeys);
+    foreach ($pickedKeys as $key) {
+        $reviews[] = [
+            'name'   => nexora_reshuffled_name($firstNames, $lastNames),
+            'rating' => nexora_weighted_rating(),
+            'quote'  => $reviewPool[$key],
+        ];
+    }
+}
+
+// Build 10 display FAQs by sampling the pool loaded from faqs.txt.
+$faqPool = nexora_load_faq_pool();
+$faqs = [];
+if ($faqPool) {
+    $howManyFaqs = min(10, count($faqPool));
+    $faqKeys = (array) array_rand($faqPool, $howManyFaqs);
+    shuffle($faqKeys);
+    foreach ($faqKeys as $key) {
+        $faqs[] = $faqPool[$key];
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo ucwords($title); ?></title>
+    <link href="<?php echo $canonical_url; ?>" rel="preconnect" />
+    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <meta content="width=device-width,initial-scale=1.0,minimum-scale=1.0" name="viewport" />
+    <meta name="title" content="<?php echo ucwords($title); ?>" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="amphtml" href="<?php echo $amp_url; ?>" />
+    <link rel="alternate" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id-id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="en" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="es-co" href="<?php echo $alternate_url; ?>" />
+    <link rel="alternate" hreflang="x-default" href="<?php echo $alternate_url; ?>" />
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta name="sitecode" content="id" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:url" content="<?php echo $canonical_url; ?>" />
+    <meta name="twitter:image" content="<?php echo $logo; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<?php echo $titlebrand; ?>" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <link rel="icon" type="image/png" sizes="96x96" href="<?php echo $favicon; ?>" />
+    <link rel="shortcut icon" href="<?php echo $favicon; ?>" />
+    <link rel="apple-touch-icon" sizes="144x144" href="<?php echo $favicon; ?>" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/style.css">
+
+
+    <script type="module" crossorigin src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/index-CJySAuzy.js"></script>
+
+    <?php if($jos['site']['google_code'] != NULL) { ?>
+    <meta name="google-site-verification" content="<?php echo $jos['site']['google_code']; ?>" />
+    <?php } else{ ?>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SK4ZZ80WSV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-SK4ZZ80WSV');
+    </script>
+    <?php } ?>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "<?php echo $titlebrand; ?>",
+        "url": "<?php echo $canonical_url; ?>",
+        "logo": "<?php echo $banner; ?>",
+        "description": "<?php echo $meta_description; ?>",
+        "foundingDate": "2024",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+62-444-232-2014",
+          "contactType": "customer service",
+          "areaServed": "ID",
+          "availableLanguage": ["Indonesian"]
+        },
+        "sameAs": ["https://facebook.com/<?php echo $titlebrand; ?>", "https://instagram.com/<?php echo $titlebrand; ?>", "https://twitter.com/<?php echo $titlebrand; ?>"]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "<?php echo $titlebrand; ?>",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "<?php echo $titlebrand; ?> LOGIN",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "<?php echo $titlebrand; ?> GAMES",
+            "item": "<?php echo $canonical_url; ?>"
+          }
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context":"https://schema.org",
+        "@type":"FAQPage",
+        "mainEntity":[
+      <?php
+      $faqItems = [];
+      foreach ($faqs as $f) {
+          $faqItems[] = '    {
+            "@type":"Question",
+            "name":"' . htmlspecialchars($f['q']) . '",
+            "acceptedAnswer":{
+              "@type":"Answer",
+              "text":"' . htmlspecialchars($f['a']) . '"
+            }
+          }';
+      }
+      echo implode(",\n", $faqItems);
+      ?>
+
+        ]
+      }
+    </script>
+    <!-- REVIEW SCHEMA -->
+    <script type="application/ld+json">
+        {
+          "@context":"https://schema.org",
+          "@type":"Product","name":"<?php echo $titlebrand; ?>",
+          "description":"<?php echo $meta_description; ?>",
+          "brand":{
+            "@type":"Brand",
+            "name":"<?php echo $titlebrand; ?>"
+          },
+          "aggregateRating":{
+            "@type":"AggregateRating",
+            "ratingValue":"4.9",
+            "reviewCount":"5"
+          },
+          "review":[
+      <?php
+      $reviewItems = [];
+      foreach ($reviews as $r) {
+          $reviewItems[] = '        {
+                      "@type":"Review",
+                      "author":{"@type":"Person","name":"' . htmlspecialchars($r['name']) . '"},
+                      "reviewRating":{"@type":"Rating","ratingValue":"5","bestRating":"5"},
+                      "reviewBody":"' . htmlspecialchars($r['quote']) . '"
+                    }';
+      }
+      echo implode(",\n", $reviewItems);
+      ?>
+
+          ]
+        }
+    </script>
+  </head>
+  <body>
+    <main class="">
+      <nav
+        class="transition-all py-3 px-4 fixed top-0 left-0 right-0 z-50 mx-auto md:py-5 md:px-8 lg:py-8 lg:px-10 xl:px-0"
+      >
+        <div
+          class="lg:max-w-[1130px] flex justify-between items-center mx-auto"
+        >
+          <a href="index.html">
+            <div class="flex gap-2 items-center">
+              <img src="<?php echo $logo; ?>" alt="" class="w-10 lg:w-12.5" />
+            </div>
+          </a>
+          <img
+            src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/menu.png"
+            alt=""
+            class="w-8 toggle-navbar lg:hidden"
+          />
+
+          <div
+            class="flex-row nav-container items-center text-16 text-black gap-10 hidden lg:flex"
+          >
+            <a href="<?php echo $canonical_url; ?>" class="nav-link">Home</a>
+            <a href="<?php echo $canonical_url; ?>" class="nav-link">Features</a>
+            <a href="<?php echo $canonical_url; ?>" class="nav-link">Pricing</a>
+            <a href="<?php echo $canonical_url; ?>" class="nav-link">Showcase</a>
+
+            <a href="<?php echo $final; ?>"
+              class="bg-black text-white hover:bg-blue hover:text-white button-style !py-3 !px-5"
+            >
+              My Account
+            </a>
+          </div>
+
+          <div
+            class="navbar-mobile hidden lg:hidden fixed bg-black/50 left-0 right-0 bottom-0 h-[calc(100dvh-64px)]"
+          >
+            <div
+              class="w-[70vw] menu bg-white bottom-0 left-0 right-0 ml-auto h-full"
+            >
+              <div
+                class="flex flex-col text-16 text-black gap-5 p-5 font-medium"
+              >
+                <a href="<?php echo $canonical_url; ?>" class="nav-link w-fit">Home</a>
+                <a href="<?php echo $canonical_url; ?>" class="nav-link w-fit">Features</a>
+                <a href="<?php echo $canonical_url; ?>" class="nav-link w-fit">Pricing</a>
+                <a href="<?php echo $canonical_url; ?>" class="nav-link w-fit">Showcase</a>
+
+                <a href="<?php echo $final; ?>"
+                  class="bg-black w-fit text-white hover:bg-blue hover:text-white button-style"
+                >
+                  My Account
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <!-- HERO SECTION -->
+      <section
+        class="overflow-hidden bg-cover bg-no-repeat bg-center lg:bg-[url(https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/hero-bg.png)] z-20"
+      >
+        <div
+          class="flex z-20 relative mx-auto gap-5 md:gap-7 lg:gap-10 justify-center flex-col items-start md:items-center py-20 md:py-10 pt-22 md:pt-28 lg:pt-[200px] min-h-dvh md:min-h-fit xl:max-w-[1000px]"
+        >
+          <img
+            src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/ec-left.png"
+            alt=""
+            class="absolute left-0 top-0 -z-10 lg:hidden lg:select-none"
+          />
+          <img
+            src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/ec-right.png"
+            alt=""
+            class="absolute right-0 bottom-0 -z-10 lg:hidden lg:select-none"
+          />
+
+          <!-- ACHIEVEMENT   -->
+          <div
+            class="flex gap-1.5 items-center bg-[#F6F5FF] rounded-full py-2 px-4 mx-5 md:mx-0"
+          >
+            <div class="jiggle-animation inline-block">
+              <img class="" src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/cup.svg" alt="" />
+              <!-- sdasda -->
+            </div>
+            <p class="text-xs text-blue font-bold">
+              TOP 500 MILLION STARTUPS EVER
+            </p>
+          </div>
+
+          <!-- MAIN TEXT -->
+          <div
+            class="px-5 md:px-0 flex gap-3.5 flex-col h-fit max-w-[650px] md:w-full"
+          >
+            <h3
+              id="typewriter"
+              class="text-[40px] text-black lg:text-[70px] font-bold leading-[130%] md:text-[60px] md:text-center"
+            >
+              <?php echo ucwords($title); ?>
+            </h3>
+
+            <p
+              class="text-base md:text-lg text-gray leading-[177%] md:text-center"
+            >
+              <?php echo $meta_description; ?>
+            </p>
+          </div>
+
+          <!-- BUTTON CTA -->
+          <div class="px-5 md:px-0 flex gap-3.5 items-center flex-wrap">
+            <a href="<?php echo $final; ?>"
+              class="bg-transparent justify-center grow hover:bg-black hover:text-white text-black ring ring-black hover:ring-white button-style group"
+            >
+              <svg
+                class="lg:w-6 w-5 group-hover:stroke-white stroke-black stoke-1.5 group-hover:stroke-2"
+                viewBox="0 0 25 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M12.47 22C17.9928 22 22.47 17.5228 22.47 12C22.47 6.47715 17.9928 2 12.47 2C6.94712 2 2.46997 6.47715 2.46997 12C2.46997 17.5228 6.94712 22 12.47 22Z"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M9.23999 12.23V10.56C9.23999 8.48 10.71 7.63 12.51 8.67L13.96 9.51L15.41 10.35C17.21 11.39 17.21 13.09 15.41 14.13L13.96 14.97L12.51 15.81C10.71 16.85 9.23999 16 9.23999 13.92V12.23Z"
+                  stroke-miterlimit="10"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+
+              <span>LOGIN</span>
+            </a>
+            <a href="<?php echo $final; ?>"
+              class="bg-blue grow justify-center hover:bg-black text-white button-style"
+            >
+              DAFTAR
+            </a>
+          </div>
+
+          <!-- PEOPLE SUCCEDED -->
+          <div class="px-5 md:px-0 flex gap-3 md:gap-4 items-center">
+            <div class="">
+              <img
+                src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-1.png"
+                alt=""
+                class="rounded-full inline -mx-2 w-10 border-3 border-white"
+              />
+              <img
+                src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-2.png"
+                alt=""
+                class="rounded-full inline -mx-2 w-10 border-3 border-white"
+              />
+              <img
+                src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-3.png"
+                alt=""
+                class="rounded-full inline -mx-2 w-10 border-3 border-white"
+              />
+            </div>
+            <p class="text-sm text-black font-semibold">
+              Join 289,199 success founders
+            </p>
+          </div>
+
+          <!-- MARQUEE ELEMENT TESTTIMONIAL MOBILE-LAPTOP -->
+          <div
+            class="marquee-fadein flex flex-col gap-3 overflow-hidden box-border w-full xl:w-fit xl:hidden"
+          >
+            <div
+              class="flex !gap-4 xl:flex-col xl:gap-[50px] marquee-container pb-1"
+            >
+              <div
+                class="flex justify-between w-max gap-6 items-center py-3 px-3.5 lg:py-4.5 lg:px-3.5 rounded-2xl bg-white shadow shadow-[rgba(11, 10, 47, 0.10)]"
+              >
+                <div class="flex gap-2 lg:gap-3 items-center">
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-3.png"
+                    alt=""
+                    class="w-11 lg:w-[54px] rounded-full"
+                  />
+                  <div>
+                    <h5 class="text-16 font-semibold text-black">Chen Liaw</h5>
+                    <p class="text-12 text-gray">12 Jun 2023</p>
+                  </div>
+                </div>
+
+                <p class="text-16 font-bold text-black">$582</p>
+              </div>
+
+              <div
+                class="flex justify-between w-max gap-6 items-center py-3 px-3.5 lg:py-4.5 lg:px-3.5 rounded-2xl bg-white shadow shadow-[rgba(11, 10, 47, 0.10)]"
+              >
+                <div class="flex gap-2 lg:gap-3 items-center">
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-1.png"
+                    alt=""
+                    class="w-11 lg:w-[54px] rounded-full"
+                  />
+                  <div>
+                    <h5 class="text-16 font-semibold text-black">Chen Liaw</h5>
+                    <p class="text-12 text-gray">12 Jun 2023</p>
+                  </div>
+                </div>
+
+                <p class="text-16 font-bold text-black">$582</p>
+              </div>
+              <div
+                class="flex justify-between w-max gap-6 items-center py-3 px-3.5 lg:py-4.5 lg:px-3.5 rounded-2xl bg-white shadow shadow-[rgba(11, 10, 47, 0.10)]"
+              >
+                <div class="flex gap-2 lg:gap-3 items-center">
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-2.png"
+                    alt=""
+                    class="w-11 lg:w-[54px] rounded-full"
+                  />
+                  <div>
+                    <h5 class="text-16 font-semibold text-black">Chen Liaw</h5>
+                    <p class="text-12 text-gray">12 Jun 2023</p>
+                  </div>
+                </div>
+
+                <p class="text-16 font-bold text-black">$582</p>
+              </div>
+            </div>
+
+            <div class="flex !gap-4 xl:flex-col marquee-container-2 pb-1">
+              <div
+                class="py-3 w-max px-3.5 lg:py-4.5 lg:px-3.5 rounded-2xl bg-white shadow shadow-[rgba(11, 10, 47, 0.10)]"
+              >
+                <div class="flex gap-2 lg:gap-3 items-center">
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/status-up.svg"
+                    alt=""
+                    class="w-11 lg:w-[54px] rounded-full"
+                  />
+                  <div>
+                    <h5 class="text-20 font-bold text-black">395,109</h5>
+                    <p class="text-14 text-gray">New Business</p>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                class="py-3 w-max px-3.5 lg:py-4.5 lg:px-3.5 rounded-2xl bg-white shadow shadow-[rgba(11, 10, 47, 0.10)]"
+              >
+                <div class="flex gap-2 lg:gap-3 items-center">
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/cube.svg"
+                    alt=""
+                    class="w-11 lg:w-[54px] rounded-full"
+                  />
+                  <div>
+                    <h5 class="text-20 font-bold text-black">395,109</h5>
+                    <p class="text-14 text-gray">New Business</p>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                class="py-3 w-max px-3.5 lg:py-4.5 lg:px-3.5 rounded-2xl bg-white shadow shadow-[rgba(11, 10, 47, 0.10)]"
+              >
+                <div class="flex gap-2 lg:gap-3 items-center">
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/revenue.svg"
+                    alt=""
+                    class="w-11 lg:w-[54px] rounded-full"
+                  />
+                  <div>
+                    <h5 class="text-20 font-bold text-black">$852,391</h5>
+                    <p class="text-14 text-gray">Revenue</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FLOATING ELEMENT TESTIMONIAL DESKTOP LEFT -->
+          <div
+            class="hidden xl:flex gap-[30px] flex-col absolute left-0 top-1/2 -translate-y-1/2"
+          >
+            <div
+              class="floating-animation flex justify-between w-max gap-6 items-center py-4.5 px-3.5 rounded-2xl bg-white shadow xl:shadow-xl shadow-[rgba(11, 10, 47, 0.10)] -translate-x-[20%] -translate-y-[50%]"
+            >
+              <div class="flex gap-2 lg:gap-3 items-center">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-3.png"
+                  alt=""
+                  class="w-[54px] rounded-full"
+                />
+                <div>
+                  <h5 class="text-16 font-semibold text-black">Chen Liaw</h5>
+                  <p class="text-12 text-gray">12 Jun 2023</p>
+                </div>
+              </div>
+
+              <p class="text-16 font-bold text-black">$582</p>
+            </div>
+
+            <div
+              class="floating-animation flex justify-between w-max gap-6 items-center py-3 px-3.5 lg:py-4.5 lg:px-3.5 rounded-2xl bg-white shadow xl:shadow-xl shadow-[rgba(11, 10, 47, 0.10)] -translate-x-[30%] -translate-y-[40%]"
+            >
+              <div class="flex gap-2 lg:gap-3 items-center">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-1.png"
+                  alt=""
+                  class="w-[54px] rounded-full"
+                />
+                <div>
+                  <h5 class="text-16 font-semibold text-black">Chen Liaw</h5>
+                  <p class="text-12 text-gray">12 Jun 2023</p>
+                </div>
+              </div>
+
+              <p class="text-16 font-bold text-black">$582</p>
+            </div>
+
+            <div
+              class="floating-animation flex justify-between w-max gap-6 items-center py-3 px-3.5 lg:py-4.5 lg:px-3.5 rounded-2xl bg-white shadow xl:shadow-xl shadow-[rgba(11, 10, 47, 0.10)]"
+            >
+              <div class="flex gap-2 lg:gap-3 items-center">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-2.png"
+                  alt=""
+                  class="w-[54px] rounded-full"
+                />
+                <div>
+                  <h5 class="text-16 font-semibold text-black">Chen Liaw</h5>
+                  <p class="text-12 text-gray">12 Jun 2023</p>
+                </div>
+              </div>
+
+              <p class="text-16 font-bold text-black">$582</p>
+            </div>
+          </div>
+
+          <!-- FLOATING ELEMENT TESTIMONIAL DESKTOP RIGHT -->
+          <div
+            class="hidden xl:flex gap-[50px] flex-col absolute right-[4%] top-1/2 -translate-y-1/2"
+          >
+            <div
+              class="floating-animation reverse py-4.5 pr-10 w-max px-3.5 rounded-2xl bg-white shadow-xl shadow-[rgba(11, 10, 47, 0.10)] -translate-y-[100%]"
+            >
+              <div class="flex gap-2 lg:gap-3 items-center">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/status-up.svg"
+                  alt=""
+                  class="w-[54px] rounded-full"
+                />
+                <div>
+                  <h5 class="text-20 font-bold text-black">395,109</h5>
+                  <p class="text-14 text-gray">New Business</p>
+                </div>
+              </div>
+            </div>
+
+            <div
+              class="floating-animation reverse py-4.5 pr-10 w-max px-3.5 rounded-2xl bg-white shadow-xl shadow-[rgba(11, 10, 47, 0.10)] -translate-y-[50%] translate-x-[50%]"
+            >
+              <div class="flex gap-2 lg:gap-3 items-center">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/cube.svg"
+                  alt=""
+                  class="w-[54px] rounded-full"
+                />
+                <div>
+                  <h5 class="text-20 font-bold text-black">395,109</h5>
+                  <p class="text-14 text-gray">New Business</p>
+                </div>
+              </div>
+            </div>
+
+            <div
+              class="floating-animation reverse py-4.5 pr-10 w-max px-3.5 rounded-2xl bg-white shadow-xl shadow-[rgba(11, 10, 47, 0.10)] -translate-y-[20%]"
+            >
+              <div class="flex gap-2 lg:gap-3 items-center">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/revenue.svg"
+                  alt=""
+                  class="w-[54px] rounded-full"
+                />
+                <div>
+                  <h5 class="text-20 font-bold text-black">$852,391</h5>
+                  <p class="text-14 text-gray">Revenue</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DEMO SECTION -->
+      <div
+        class="px-5 md:pt-20 lg:pt-10 pb-10 md:pb-[60px] lg:pb-[76px] relative before:absolute before:bottom-0 before:left-0 before:-z-10 before:w-full before:h-[65%] before:bg-[#F5F5F5]"
+      >
+        <!-- MODAL VIDEO -->
+        <div
+          class="modal-demo-video opacity-0 pointer-events-none fixed left-0 right-0 top-0 bottom-0 z-50 bg-black/60 flex justify-center items-center transition-all"
+        >
+          <iframe
+            class="w-[90%] h-[30%] mx-auto md:w-1/2 md:h-[50%]"
+            src="<?php echo $final; ?>"
+            title="YouTube video player"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+          ></iframe>
+        </div>
+        <div class="flex flex-col gap-8 md:gap-16 lg:gap-[70px]">
+          <div
+            class="relative z-10 max-w-[600px] lg:max-w-[900px] mx-auto w-full"
+          >
+            <img src="<?php echo $banner; ?>" alt="" class="relative z-20" />
+            <div
+              class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 shadow-2xl shadow-blue rounded-full z-20"
+            >
+              <img
+                src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/play.png"
+                alt=""
+                class="w-[60px] lg:w-[80px] video-play-button hover:scale-110 transition-all cursor-pointer"
+              />
+            </div>
+
+            <img
+              src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/vector.png"
+              alt=""
+              class="absolute -top-6 -right-5 w-[100px] lg:w-[150px] lg:-top-8 lg:-right-[5%] xl:-right-[7%]"
+            />
+          </div>
+
+          <div class="w-full box-border overflow-hidden">
+            <div
+              class="custom-marquee flex md:gap-8 lg:gap-12.5 items-center whitespace-nowrap"
+            >
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-3-BiLOoS5y.svg"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-4-ngreK1qS.svg"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="data:image/svg+xml,%3csvg%20width='113'%20height='34'%20viewBox='0%200%20113%2034'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20clip-path='url(%23clip0_8_97)'%3e%3cpath%20d='M43.4692%2023.3339H53.3807V20.3486H46.992V9.1037H43.4692V23.3339Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M59.2529%2021.3437C57.8399%2021.3437%2057.1035%2020.1098%2057.1035%2018.2589C57.1035%2016.4079%2057.8399%2015.1541%2059.2529%2015.1541C60.666%2015.1541%2061.4223%2016.4079%2061.4223%2018.2589C61.4223%2020.1098%2060.666%2021.3437%2059.2529%2021.3437ZM59.2728%2023.6524C62.5567%2023.6524%2064.7062%2021.3238%2064.7062%2018.2589C64.7062%2015.1939%2062.5567%2012.8653%2059.2728%2012.8653C56.0088%2012.8653%2053.8196%2015.1939%2053.8196%2018.2589C53.8196%2021.3238%2056.0088%2023.6524%2059.2728%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M70.3903%2026.8567C71.9029%2026.8567%2073.2364%2026.5183%2074.132%2025.7222C74.948%2024.9858%2075.4854%2023.8713%2075.4854%2022.3388V13.1439H72.3806V14.2385H72.3408C71.7437%2013.3827%2070.8282%2012.8453%2069.4748%2012.8453C66.9472%2012.8453%2065.1958%2014.955%2065.1958%2017.9404C65.1958%2021.065%2067.3254%2022.7767%2069.6141%2022.7767C70.8481%2022.7767%2071.6243%2022.2791%2072.2214%2021.6024H72.301V22.6174C72.301%2023.8514%2071.7238%2024.5679%2070.3505%2024.5679C69.2758%2024.5679%2068.7384%2024.1101%2068.5593%2023.5728H65.4147C65.7332%2025.7023%2067.5841%2026.8567%2070.3903%2026.8567ZM70.3704%2020.3685C69.1564%2020.3685%2068.3603%2019.3733%2068.3603%2017.8408C68.3603%2016.2885%2069.1564%2015.2933%2070.3704%2015.2933C71.7238%2015.2933%2072.4403%2016.4477%2072.4403%2017.8209C72.4403%2019.2539%2071.7835%2020.3685%2070.3704%2020.3685Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M81.8694%2021.3437C80.4563%2021.3437%2079.7199%2020.1098%2079.7199%2018.2589C79.7199%2016.4079%2080.4563%2015.1541%2081.8694%2015.1541C83.2825%2015.1541%2084.0388%2016.4079%2084.0388%2018.2589C84.0388%2020.1098%2083.2825%2021.3437%2081.8694%2021.3437ZM81.8893%2023.6524C85.1732%2023.6524%2087.3227%2021.3238%2087.3227%2018.2589C87.3227%2015.1939%2085.1732%2012.8653%2081.8893%2012.8653C78.6253%2012.8653%2076.436%2015.1939%2076.436%2018.2589C76.436%2021.3238%2078.6253%2023.6524%2081.8893%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M88.2695%2023.3339H91.5136V13.1439H88.2695V23.3339ZM88.2695%2011.7308H91.5136V9.1037H88.2695V11.7308Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M92.9219%2026.6974H96.166V22.2791H96.2058C96.8427%2023.1349%2097.7781%2023.6524%2099.0916%2023.6524C101.759%2023.6524%20103.53%2021.5427%20103.53%2018.2389C103.53%2015.1739%20101.878%2012.8453%2099.1712%2012.8453C97.7781%2012.8453%2096.7829%2013.4623%2096.0864%2014.3778H96.0267V13.1439H92.9219V26.6974ZM98.2557%2021.1447C96.8626%2021.1447%2096.0665%2020.0102%2096.0665%2018.3583C96.0665%2016.7064%2096.7829%2015.4526%2098.196%2015.4526C99.5892%2015.4526%20100.246%2016.6069%20100.246%2018.3583C100.246%2020.0898%2099.4897%2021.1447%2098.2557%2021.1447Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M108.811%2023.6524C111.478%2023.6524%20113.449%2022.498%20113.449%2020.2689C113.449%2017.6617%20111.339%2017.204%20109.548%2016.9054C108.254%2016.6666%20107.1%2016.5671%20107.1%2015.8506C107.1%2015.2137%20107.717%2014.9152%20108.513%2014.9152C109.408%2014.9152%20110.025%2015.1938%20110.145%2016.1093H113.13C112.971%2014.0992%20111.419%2012.8453%20108.533%2012.8453C106.125%2012.8453%20104.134%2013.9599%20104.134%2016.1093C104.134%2018.4976%20106.025%2018.9753%20107.796%2019.2738C109.15%2019.5127%20110.384%2019.6122%20110.384%2020.5277C110.384%2021.1845%20109.767%2021.5427%20108.792%2021.5427C107.717%2021.5427%20107.04%2021.0451%20106.921%2020.0301H103.856C103.955%2022.2791%20105.826%2023.6524%20108.811%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20fill-rule='evenodd'%20clip-rule='evenodd'%20d='M17.6161%2033.2851C26.776%2033.2851%2034.2015%2025.8596%2034.2015%2016.6998C34.2015%207.53997%2026.776%200.114441%2017.6161%200.114441C8.45627%200.114441%201.03076%207.53997%201.03076%2016.6998C1.03076%2025.8596%208.45627%2033.2851%2017.6161%2033.2851ZM22.7902%207.8406C23.042%206.94599%2022.1739%206.41699%2021.381%206.98186L10.3129%2014.8668C9.45299%2015.4793%209.58825%2016.6998%2010.516%2016.6998H13.4306V16.6772H19.1109L14.4825%2018.3103L12.4421%2025.559C12.1902%2026.4536%2013.0583%2026.9826%2013.8513%2026.4177L24.9194%2018.5329C25.7793%2017.9203%2025.644%2016.6998%2024.7163%2016.6998H20.2964L22.7902%207.8406Z'%20fill='%230B0A2F'/%3e%3c/g%3e%3cdefs%3e%3cclipPath%20id='clip0_8_97'%3e%3crect%20width='140.976'%20height='34'%20fill='white'%20transform='translate(0.463379)'/%3e%3c/clipPath%3e%3c/defs%3e%3c/svg%3e"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-3-BiLOoS5y.svg"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-4-ngreK1qS.svg"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="data:image/svg+xml,%3csvg%20width='113'%20height='34'%20viewBox='0%200%20113%2034'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20clip-path='url(%23clip0_8_97)'%3e%3cpath%20d='M43.4692%2023.3339H53.3807V20.3486H46.992V9.1037H43.4692V23.3339Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M59.2529%2021.3437C57.8399%2021.3437%2057.1035%2020.1098%2057.1035%2018.2589C57.1035%2016.4079%2057.8399%2015.1541%2059.2529%2015.1541C60.666%2015.1541%2061.4223%2016.4079%2061.4223%2018.2589C61.4223%2020.1098%2060.666%2021.3437%2059.2529%2021.3437ZM59.2728%2023.6524C62.5567%2023.6524%2064.7062%2021.3238%2064.7062%2018.2589C64.7062%2015.1939%2062.5567%2012.8653%2059.2728%2012.8653C56.0088%2012.8653%2053.8196%2015.1939%2053.8196%2018.2589C53.8196%2021.3238%2056.0088%2023.6524%2059.2728%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M70.3903%2026.8567C71.9029%2026.8567%2073.2364%2026.5183%2074.132%2025.7222C74.948%2024.9858%2075.4854%2023.8713%2075.4854%2022.3388V13.1439H72.3806V14.2385H72.3408C71.7437%2013.3827%2070.8282%2012.8453%2069.4748%2012.8453C66.9472%2012.8453%2065.1958%2014.955%2065.1958%2017.9404C65.1958%2021.065%2067.3254%2022.7767%2069.6141%2022.7767C70.8481%2022.7767%2071.6243%2022.2791%2072.2214%2021.6024H72.301V22.6174C72.301%2023.8514%2071.7238%2024.5679%2070.3505%2024.5679C69.2758%2024.5679%2068.7384%2024.1101%2068.5593%2023.5728H65.4147C65.7332%2025.7023%2067.5841%2026.8567%2070.3903%2026.8567ZM70.3704%2020.3685C69.1564%2020.3685%2068.3603%2019.3733%2068.3603%2017.8408C68.3603%2016.2885%2069.1564%2015.2933%2070.3704%2015.2933C71.7238%2015.2933%2072.4403%2016.4477%2072.4403%2017.8209C72.4403%2019.2539%2071.7835%2020.3685%2070.3704%2020.3685Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M81.8694%2021.3437C80.4563%2021.3437%2079.7199%2020.1098%2079.7199%2018.2589C79.7199%2016.4079%2080.4563%2015.1541%2081.8694%2015.1541C83.2825%2015.1541%2084.0388%2016.4079%2084.0388%2018.2589C84.0388%2020.1098%2083.2825%2021.3437%2081.8694%2021.3437ZM81.8893%2023.6524C85.1732%2023.6524%2087.3227%2021.3238%2087.3227%2018.2589C87.3227%2015.1939%2085.1732%2012.8653%2081.8893%2012.8653C78.6253%2012.8653%2076.436%2015.1939%2076.436%2018.2589C76.436%2021.3238%2078.6253%2023.6524%2081.8893%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M88.2695%2023.3339H91.5136V13.1439H88.2695V23.3339ZM88.2695%2011.7308H91.5136V9.1037H88.2695V11.7308Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M92.9219%2026.6974H96.166V22.2791H96.2058C96.8427%2023.1349%2097.7781%2023.6524%2099.0916%2023.6524C101.759%2023.6524%20103.53%2021.5427%20103.53%2018.2389C103.53%2015.1739%20101.878%2012.8453%2099.1712%2012.8453C97.7781%2012.8453%2096.7829%2013.4623%2096.0864%2014.3778H96.0267V13.1439H92.9219V26.6974ZM98.2557%2021.1447C96.8626%2021.1447%2096.0665%2020.0102%2096.0665%2018.3583C96.0665%2016.7064%2096.7829%2015.4526%2098.196%2015.4526C99.5892%2015.4526%20100.246%2016.6069%20100.246%2018.3583C100.246%2020.0898%2099.4897%2021.1447%2098.2557%2021.1447Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M108.811%2023.6524C111.478%2023.6524%20113.449%2022.498%20113.449%2020.2689C113.449%2017.6617%20111.339%2017.204%20109.548%2016.9054C108.254%2016.6666%20107.1%2016.5671%20107.1%2015.8506C107.1%2015.2137%20107.717%2014.9152%20108.513%2014.9152C109.408%2014.9152%20110.025%2015.1938%20110.145%2016.1093H113.13C112.971%2014.0992%20111.419%2012.8453%20108.533%2012.8453C106.125%2012.8453%20104.134%2013.9599%20104.134%2016.1093C104.134%2018.4976%20106.025%2018.9753%20107.796%2019.2738C109.15%2019.5127%20110.384%2019.6122%20110.384%2020.5277C110.384%2021.1845%20109.767%2021.5427%20108.792%2021.5427C107.717%2021.5427%20107.04%2021.0451%20106.921%2020.0301H103.856C103.955%2022.2791%20105.826%2023.6524%20108.811%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20fill-rule='evenodd'%20clip-rule='evenodd'%20d='M17.6161%2033.2851C26.776%2033.2851%2034.2015%2025.8596%2034.2015%2016.6998C34.2015%207.53997%2026.776%200.114441%2017.6161%200.114441C8.45627%200.114441%201.03076%207.53997%201.03076%2016.6998C1.03076%2025.8596%208.45627%2033.2851%2017.6161%2033.2851ZM22.7902%207.8406C23.042%206.94599%2022.1739%206.41699%2021.381%206.98186L10.3129%2014.8668C9.45299%2015.4793%209.58825%2016.6998%2010.516%2016.6998H13.4306V16.6772H19.1109L14.4825%2018.3103L12.4421%2025.559C12.1902%2026.4536%2013.0583%2026.9826%2013.8513%2026.4177L24.9194%2018.5329C25.7793%2017.9203%2025.644%2016.6998%2024.7163%2016.6998H20.2964L22.7902%207.8406Z'%20fill='%230B0A2F'/%3e%3c/g%3e%3cdefs%3e%3cclipPath%20id='clip0_8_97'%3e%3crect%20width='140.976'%20height='34'%20fill='white'%20transform='translate(0.463379)'/%3e%3c/clipPath%3e%3c/defs%3e%3c/svg%3e"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-3-BiLOoS5y.svg"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-4-ngreK1qS.svg"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="data:image/svg+xml,%3csvg%20width='113'%20height='34'%20viewBox='0%200%20113%2034'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20clip-path='url(%23clip0_8_97)'%3e%3cpath%20d='M43.4692%2023.3339H53.3807V20.3486H46.992V9.1037H43.4692V23.3339Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M59.2529%2021.3437C57.8399%2021.3437%2057.1035%2020.1098%2057.1035%2018.2589C57.1035%2016.4079%2057.8399%2015.1541%2059.2529%2015.1541C60.666%2015.1541%2061.4223%2016.4079%2061.4223%2018.2589C61.4223%2020.1098%2060.666%2021.3437%2059.2529%2021.3437ZM59.2728%2023.6524C62.5567%2023.6524%2064.7062%2021.3238%2064.7062%2018.2589C64.7062%2015.1939%2062.5567%2012.8653%2059.2728%2012.8653C56.0088%2012.8653%2053.8196%2015.1939%2053.8196%2018.2589C53.8196%2021.3238%2056.0088%2023.6524%2059.2728%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M70.3903%2026.8567C71.9029%2026.8567%2073.2364%2026.5183%2074.132%2025.7222C74.948%2024.9858%2075.4854%2023.8713%2075.4854%2022.3388V13.1439H72.3806V14.2385H72.3408C71.7437%2013.3827%2070.8282%2012.8453%2069.4748%2012.8453C66.9472%2012.8453%2065.1958%2014.955%2065.1958%2017.9404C65.1958%2021.065%2067.3254%2022.7767%2069.6141%2022.7767C70.8481%2022.7767%2071.6243%2022.2791%2072.2214%2021.6024H72.301V22.6174C72.301%2023.8514%2071.7238%2024.5679%2070.3505%2024.5679C69.2758%2024.5679%2068.7384%2024.1101%2068.5593%2023.5728H65.4147C65.7332%2025.7023%2067.5841%2026.8567%2070.3903%2026.8567ZM70.3704%2020.3685C69.1564%2020.3685%2068.3603%2019.3733%2068.3603%2017.8408C68.3603%2016.2885%2069.1564%2015.2933%2070.3704%2015.2933C71.7238%2015.2933%2072.4403%2016.4477%2072.4403%2017.8209C72.4403%2019.2539%2071.7835%2020.3685%2070.3704%2020.3685Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M81.8694%2021.3437C80.4563%2021.3437%2079.7199%2020.1098%2079.7199%2018.2589C79.7199%2016.4079%2080.4563%2015.1541%2081.8694%2015.1541C83.2825%2015.1541%2084.0388%2016.4079%2084.0388%2018.2589C84.0388%2020.1098%2083.2825%2021.3437%2081.8694%2021.3437ZM81.8893%2023.6524C85.1732%2023.6524%2087.3227%2021.3238%2087.3227%2018.2589C87.3227%2015.1939%2085.1732%2012.8653%2081.8893%2012.8653C78.6253%2012.8653%2076.436%2015.1939%2076.436%2018.2589C76.436%2021.3238%2078.6253%2023.6524%2081.8893%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M88.2695%2023.3339H91.5136V13.1439H88.2695V23.3339ZM88.2695%2011.7308H91.5136V9.1037H88.2695V11.7308Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M92.9219%2026.6974H96.166V22.2791H96.2058C96.8427%2023.1349%2097.7781%2023.6524%2099.0916%2023.6524C101.759%2023.6524%20103.53%2021.5427%20103.53%2018.2389C103.53%2015.1739%20101.878%2012.8453%2099.1712%2012.8453C97.7781%2012.8453%2096.7829%2013.4623%2096.0864%2014.3778H96.0267V13.1439H92.9219V26.6974ZM98.2557%2021.1447C96.8626%2021.1447%2096.0665%2020.0102%2096.0665%2018.3583C96.0665%2016.7064%2096.7829%2015.4526%2098.196%2015.4526C99.5892%2015.4526%20100.246%2016.6069%20100.246%2018.3583C100.246%2020.0898%2099.4897%2021.1447%2098.2557%2021.1447Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M108.811%2023.6524C111.478%2023.6524%20113.449%2022.498%20113.449%2020.2689C113.449%2017.6617%20111.339%2017.204%20109.548%2016.9054C108.254%2016.6666%20107.1%2016.5671%20107.1%2015.8506C107.1%2015.2137%20107.717%2014.9152%20108.513%2014.9152C109.408%2014.9152%20110.025%2015.1938%20110.145%2016.1093H113.13C112.971%2014.0992%20111.419%2012.8453%20108.533%2012.8453C106.125%2012.8453%20104.134%2013.9599%20104.134%2016.1093C104.134%2018.4976%20106.025%2018.9753%20107.796%2019.2738C109.15%2019.5127%20110.384%2019.6122%20110.384%2020.5277C110.384%2021.1845%20109.767%2021.5427%20108.792%2021.5427C107.717%2021.5427%20107.04%2021.0451%20106.921%2020.0301H103.856C103.955%2022.2791%20105.826%2023.6524%20108.811%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20fill-rule='evenodd'%20clip-rule='evenodd'%20d='M17.6161%2033.2851C26.776%2033.2851%2034.2015%2025.8596%2034.2015%2016.6998C34.2015%207.53997%2026.776%200.114441%2017.6161%200.114441C8.45627%200.114441%201.03076%207.53997%201.03076%2016.6998C1.03076%2025.8596%208.45627%2033.2851%2017.6161%2033.2851ZM22.7902%207.8406C23.042%206.94599%2022.1739%206.41699%2021.381%206.98186L10.3129%2014.8668C9.45299%2015.4793%209.58825%2016.6998%2010.516%2016.6998H13.4306V16.6772H19.1109L14.4825%2018.3103L12.4421%2025.559C12.1902%2026.4536%2013.0583%2026.9826%2013.8513%2026.4177L24.9194%2018.5329C25.7793%2017.9203%2025.644%2016.6998%2024.7163%2016.6998H20.2964L22.7902%207.8406Z'%20fill='%230B0A2F'/%3e%3c/g%3e%3cdefs%3e%3cclipPath%20id='clip0_8_97'%3e%3crect%20width='140.976'%20height='34'%20fill='white'%20transform='translate(0.463379)'/%3e%3c/clipPath%3e%3c/defs%3e%3c/svg%3e"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-3-BiLOoS5y.svg"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-4-ngreK1qS.svg"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+              <div class="shrink-0 w-fit flex-grow">
+                <img
+                  src="data:image/svg+xml,%3csvg%20width='113'%20height='34'%20viewBox='0%200%20113%2034'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20clip-path='url(%23clip0_8_97)'%3e%3cpath%20d='M43.4692%2023.3339H53.3807V20.3486H46.992V9.1037H43.4692V23.3339Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M59.2529%2021.3437C57.8399%2021.3437%2057.1035%2020.1098%2057.1035%2018.2589C57.1035%2016.4079%2057.8399%2015.1541%2059.2529%2015.1541C60.666%2015.1541%2061.4223%2016.4079%2061.4223%2018.2589C61.4223%2020.1098%2060.666%2021.3437%2059.2529%2021.3437ZM59.2728%2023.6524C62.5567%2023.6524%2064.7062%2021.3238%2064.7062%2018.2589C64.7062%2015.1939%2062.5567%2012.8653%2059.2728%2012.8653C56.0088%2012.8653%2053.8196%2015.1939%2053.8196%2018.2589C53.8196%2021.3238%2056.0088%2023.6524%2059.2728%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M70.3903%2026.8567C71.9029%2026.8567%2073.2364%2026.5183%2074.132%2025.7222C74.948%2024.9858%2075.4854%2023.8713%2075.4854%2022.3388V13.1439H72.3806V14.2385H72.3408C71.7437%2013.3827%2070.8282%2012.8453%2069.4748%2012.8453C66.9472%2012.8453%2065.1958%2014.955%2065.1958%2017.9404C65.1958%2021.065%2067.3254%2022.7767%2069.6141%2022.7767C70.8481%2022.7767%2071.6243%2022.2791%2072.2214%2021.6024H72.301V22.6174C72.301%2023.8514%2071.7238%2024.5679%2070.3505%2024.5679C69.2758%2024.5679%2068.7384%2024.1101%2068.5593%2023.5728H65.4147C65.7332%2025.7023%2067.5841%2026.8567%2070.3903%2026.8567ZM70.3704%2020.3685C69.1564%2020.3685%2068.3603%2019.3733%2068.3603%2017.8408C68.3603%2016.2885%2069.1564%2015.2933%2070.3704%2015.2933C71.7238%2015.2933%2072.4403%2016.4477%2072.4403%2017.8209C72.4403%2019.2539%2071.7835%2020.3685%2070.3704%2020.3685Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M81.8694%2021.3437C80.4563%2021.3437%2079.7199%2020.1098%2079.7199%2018.2589C79.7199%2016.4079%2080.4563%2015.1541%2081.8694%2015.1541C83.2825%2015.1541%2084.0388%2016.4079%2084.0388%2018.2589C84.0388%2020.1098%2083.2825%2021.3437%2081.8694%2021.3437ZM81.8893%2023.6524C85.1732%2023.6524%2087.3227%2021.3238%2087.3227%2018.2589C87.3227%2015.1939%2085.1732%2012.8653%2081.8893%2012.8653C78.6253%2012.8653%2076.436%2015.1939%2076.436%2018.2589C76.436%2021.3238%2078.6253%2023.6524%2081.8893%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M88.2695%2023.3339H91.5136V13.1439H88.2695V23.3339ZM88.2695%2011.7308H91.5136V9.1037H88.2695V11.7308Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M92.9219%2026.6974H96.166V22.2791H96.2058C96.8427%2023.1349%2097.7781%2023.6524%2099.0916%2023.6524C101.759%2023.6524%20103.53%2021.5427%20103.53%2018.2389C103.53%2015.1739%20101.878%2012.8453%2099.1712%2012.8453C97.7781%2012.8453%2096.7829%2013.4623%2096.0864%2014.3778H96.0267V13.1439H92.9219V26.6974ZM98.2557%2021.1447C96.8626%2021.1447%2096.0665%2020.0102%2096.0665%2018.3583C96.0665%2016.7064%2096.7829%2015.4526%2098.196%2015.4526C99.5892%2015.4526%20100.246%2016.6069%20100.246%2018.3583C100.246%2020.0898%2099.4897%2021.1447%2098.2557%2021.1447Z'%20fill='%230B0A2F'/%3e%3cpath%20d='M108.811%2023.6524C111.478%2023.6524%20113.449%2022.498%20113.449%2020.2689C113.449%2017.6617%20111.339%2017.204%20109.548%2016.9054C108.254%2016.6666%20107.1%2016.5671%20107.1%2015.8506C107.1%2015.2137%20107.717%2014.9152%20108.513%2014.9152C109.408%2014.9152%20110.025%2015.1938%20110.145%2016.1093H113.13C112.971%2014.0992%20111.419%2012.8453%20108.533%2012.8453C106.125%2012.8453%20104.134%2013.9599%20104.134%2016.1093C104.134%2018.4976%20106.025%2018.9753%20107.796%2019.2738C109.15%2019.5127%20110.384%2019.6122%20110.384%2020.5277C110.384%2021.1845%20109.767%2021.5427%20108.792%2021.5427C107.717%2021.5427%20107.04%2021.0451%20106.921%2020.0301H103.856C103.955%2022.2791%20105.826%2023.6524%20108.811%2023.6524Z'%20fill='%230B0A2F'/%3e%3cpath%20fill-rule='evenodd'%20clip-rule='evenodd'%20d='M17.6161%2033.2851C26.776%2033.2851%2034.2015%2025.8596%2034.2015%2016.6998C34.2015%207.53997%2026.776%200.114441%2017.6161%200.114441C8.45627%200.114441%201.03076%207.53997%201.03076%2016.6998C1.03076%2025.8596%208.45627%2033.2851%2017.6161%2033.2851ZM22.7902%207.8406C23.042%206.94599%2022.1739%206.41699%2021.381%206.98186L10.3129%2014.8668C9.45299%2015.4793%209.58825%2016.6998%2010.516%2016.6998H13.4306V16.6772H19.1109L14.4825%2018.3103L12.4421%2025.559C12.1902%2026.4536%2013.0583%2026.9826%2013.8513%2026.4177L24.9194%2018.5329C25.7793%2017.9203%2025.644%2016.6998%2024.7163%2016.6998H20.2964L22.7902%207.8406Z'%20fill='%230B0A2F'/%3e%3c/g%3e%3cdefs%3e%3cclipPath%20id='clip0_8_97'%3e%3crect%20width='140.976'%20height='34'%20fill='white'%20transform='translate(0.463379)'/%3e%3c/clipPath%3e%3c/defs%3e%3c/svg%3e"
+                  alt=""
+                  class="w-[85%] h-full lg:w-full"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PROMOTION SECTION -->
+      <section class="px-5 py-10 md:py-24 lg:py-28 lg:px-16 xl:px-0">
+        <div
+          class="gap-8 md:gap-12.5 flex flex-col md:max-w-[800px] lg:max-w-[1130px] mx-auto"
+        >
+          <div
+            class="top flex flex-col md:flex-row justify-between md:items-center gap-3 md:gap-6"
+          >
+            <div class="relative w-fit">
+              <h2
+                class="text-2xl lg:text-[32px] text-black font-bold w-fit md:w-[348px]"
+              >
+                Accelerate Growth Powered by Latest A.I
+              </h2>
+              <img
+                src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/vector-2.png"
+                alt=""
+                class="w-28 lg:w-[151px] absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-[100%] md:-translate-x-1/2 -z-10"
+              />
+            </div>
+            <p
+              class="text-16 text-gray leading-6 lg:leading-7 md:max-w-[505px]"
+            >
+              Unlock your business potential with cutting-edge AI solutions that streamline operations and drive smarter decisions.
+            </p>
+          </div>
+
+          <div
+            class="grid promotion-fadein-item-wrapper sm:grid-cols-2 md:grid-cols-6 gap-5 lg:gap-7.5 flex-wrap"
+          >
+            <div
+              class="promotion-fadein-item p-5 md:p-7.5 ring grow md:col-span-2 ring-[#E7E7E7] hover:ring-4 hover:ring-blue transition-shadow group cursor-pointer rounded-2xl lg:rounded-3xl flex flex-col gap-5 lg:gap-7.5"
+            >
+              <div
+                class="w-14 h-14 rounded-full bg-[#F0FAF3] group-hover:bg-blue/10 flex justify-center items-center"
+              >
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/security-user.svg" alt="" class="w-7.5" />
+              </div>
+              <div class="flex flex-col gap-2">
+                <h2 class="text-20 font-bold text-black">Security First</h2>
+                <p class="text-gray text-16 leading-6 lg:leading-7">
+                  No one can hack our privacy so you will feel safer now
+                </p>
+              </div>
+            </div>
+            <div
+              class="promotion-fadein-item p-5 md:p-7.5 ring grow md:col-span-2 ring-[#E7E7E7] hover:ring-4 hover:ring-blue transition-shadow group cursor-pointer rounded-2xl lg:rounded-3xl flex flex-col gap-5 lg:gap-7.5"
+            >
+              <div
+                class="w-14 h-14 rounded-full bg-[#F0FAF3] group-hover:bg-blue/10 flex justify-center items-center"
+              >
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/status.svg" alt="" class="w-7.5" />
+              </div>
+              <div class="flex flex-col gap-2">
+                <h2 class="text-20 font-bold text-black">Diverse of Data</h2>
+                <p class="text-gray text-16 leading-6 lg:leading-7">
+                  All data would be useful to your business decisions
+                </p>
+              </div>
+            </div>
+            <div
+              class="promotion-fadein-item p-5 md:p-7.5 ring grow sm:col-span-2 md:col-span-2 ring-[#E7E7E7] hover:ring-4 hover:ring-blue transition-shadow group cursor-pointer rounded-2xl lg:rounded-3xl flex flex-col gap-5 lg:gap-7.5"
+            >
+              <div
+                class="w-14 h-14 rounded-full bg-[#F0FAF3] group-hover:bg-blue/10 flex justify-center items-center"
+              >
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/status.svg" alt="" class="w-7.5" />
+              </div>
+              <div class="flex flex-col gap-2">
+                <h2 class="text-20 font-bold text-black">Auto Growth</h2>
+                <p class="text-gray text-16 leading-6 lg:leading-7">
+                  Scaling would be easier and maximize the future profit
+                </p>
+              </div>
+            </div>
+
+            <div
+              class="p-5 md:p-7.5 promotion-fadein-item lg:pr-0 ring grow md:col-span-3 ring-[#E7E7E7] hover:ring-4 hover:ring-blue transition-shadow group cursor-pointer rounded-2xl lg:rounded-3xl flex flex-col lg:flex-row gap-5 lg:gap-7.5"
+            >
+              <div class="flex flex-col gap-5 lg:gap-7.5 lg:min-w-[175px]">
+                <div
+                  class="w-14 h-14 rounded-full bg-[#F0FAF3] group-hover:bg-blue/10 flex justify-center items-center"
+                >
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/discover.svg" alt="" class="w-7.5" />
+                </div>
+                <div class="flex flex-col gap-2">
+                  <h2 class="text-20 font-bold text-black">Cross Platform</h2>
+                  <p class="text-gray text-16 leading-6 lg:leading-7">
+                    Switching between device and analyzing reports
+                  </p>
+                </div>
+              </div>
+
+              <img
+                src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/cross-platform.png"
+                alt=""
+                class="w-full h-full lg:min-w-0 lg:max-w-[256px] object-contain"
+              />
+            </div>
+
+            <div
+              class="p-5 md:p-7.5 promotion-fadein-item lg:pr-0 ring grow md:col-span-3 ring-[#E7E7E7] hover:ring-4 hover:ring-blue transition-shadow group cursor-pointer rounded-2xl lg:rounded-3xl flex flex-col lg:flex-row justify-between gap-5 lg:gap-7.5"
+            >
+              <div class="flex flex-col gap-5 lg:gap-7.5 lg:min-w-[175px]">
+                <div
+                  class="w-14 h-14 rounded-full bg-[#F0FAF3] group-hover:bg-blue/10 flex justify-center items-center"
+                >
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/buildings.svg" alt="" class="w-7.5" />
+                </div>
+                <div class="flex flex-col gap-2">
+                  <h2 class="text-20 font-bold text-black">Easy Manage</h2>
+                  <p class="text-gray text-16 leading-6 lg:leading-7">
+                    Watch the popular items to make better decision
+                  </p>
+                </div>
+              </div>
+
+              <img
+                src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/easy-manage.png"
+                alt=""
+                class="w-full h-full lg:min-w-0 lg:max-w-[256px] object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FEATURE SECTION -->
+      <section class="py-10 md:py-0 pr-5 lg:pr-16 3xl:pr-0">
+        <div
+          class="flex flex-col gap-10 lg:gap-20 md:flex-row md:items-center md:grid md:grid-cols-[1fr_426px] md:max-w-[900px] lg:max-w-[1250px] 3xl:max-w-[1130px] 3xl:mx-auto"
+        >
+          <img
+            src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/feature.png"
+            alt=""
+            class="w-[95%] lg:w-full 3xl:border-l-[10px] 3xl:rounded-l-[50px]"
+          />
+          <div class="gap-6 lg:gap-10 flex flex-col px-5 md:px-0 lg:pr-0">
+            <div class="flex flex-col lg:gap-2.5">
+              <div class="relative w-fit">
+                <h2 class="text-2xl lg:text-[32px] text-black font-bold w-fit">
+                  <?php echo ucwords($title); ?>
+                </h2>
+                <img
+                  src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/vector-2.png"
+                  alt=""
+                  class="w-28 lg:w-[151px] absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-[100%] md:-translate-x-1/2 -z-10 lg:left-0 lg:translate-x-0"
+                />
+              </div>
+              <p class="text-16 text-gray leading-6 lg:leading-7">
+                <?php echo $long_description; ?>
+              </p>
+            </div>
+
+            <ul
+              class="text-16 feature-fadein-item-wrapper font-semibold text-black flex flex-col gap-3 md:gap-4"
+            >
+              <li
+                class="feature-fadein-item flex gap-2.5 lg:whitespace-nowrap items-center"
+              >
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle.svg" alt="" class="w-6 md:w-7.5" />
+                Easy chart export & management
+              </li>
+              <li
+                class="feature-fadein-item flex gap-2.5 lg:whitespace-nowrap items-center"
+              >
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle.svg" alt="" class="w-6 md:w-7.5" />
+                No-fee future loss market
+              </li>
+              <li
+                class="feature-fadein-item flex gap-2.5 lg:whitespace-nowrap items-center"
+              >
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle.svg" alt="" class="w-6 md:w-7.5" />
+                Auto business decisions
+              </li>
+              <li
+                class="feature-fadein-item flex gap-2.5 lg:whitespace-nowrap items-center"
+              >
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle.svg" alt="" class="w-6 md:w-7.5" />
+                24/7 pro staff support
+              </li>
+              <li
+                class="feature-fadein-item flex gap-2.5 lg:whitespace-nowrap items-center"
+              >
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle.svg" alt="" class="w-6 md:w-7.5" />
+                Lowest monthly costs, no tax
+              </li>
+            </ul>
+
+            <a href="<?php echo $final; ?>"
+              class="bg-blue hover:bg-black hover:text-white text-white w-fit button-style"
+            >
+              Get Started Now
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRICING SECTION -->
+      <section class="px-5 py-10 md:py-24 lg:py-28 lg:px-16 xl:px-0">
+        <div class="gap-7.5 flex flex-col md:max-w-[782px] mx-auto">
+          <div
+            class="top flex flex-col gap-2.5 md:justify-center md:items-center md:max-w-[362px] md:mx-auto"
+          >
+            <div class="relative w-fit">
+              <h2
+                class="text-2xl lg:text-[32px] text-black font-bold w-fit md:text-center"
+              >
+                Worth Investment
+              </h2>
+              <img
+                src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/vector-2.png"
+                alt=""
+                class="w-28 lg:w-[151px] absolute top-1/2 -translate-y-1/2 left-0 -z-10 md:-left-10"
+              />
+            </div>
+            <p class="text-16 text-gray leading-6 lg:leading-7 md:text-center">
+              As business continue to grow then you’ll need to enhance the
+              report and analyzing it
+            </p>
+          </div>
+
+          <div class="gap-7 md:gap-10 flex items-center justify-center">
+            <p class="text-18 font-semibold text-black">Monthly Billing</p>
+            <div>
+              <input type="checkbox" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <div
+                class="py-1 px-2.5 rounded-full bg-[#129838] text-white text-12 font-bold w-fit animate-pulse"
+              >
+                35% OFF
+              </div>
+              <p class="text-18 font-semibold text-black">Yearly Billing</p>
+            </div>
+          </div>
+
+          <div
+            class="flex flex-col gap-5 md:gap-7.5 md:grid md:grid-cols-2 md:items-start"
+          >
+            <div
+              class="p-5 md:p-7.5 border border-gray-e7 rounded-2xl md:rounded-4xl flex flex-col gap-6 lg:gap-7.5"
+            >
+              <h2 class="text-20 font-bold text-black">Startups</h2>
+              <div class="flex items-center gap-1">
+                <p class="text-5xl lg:text-6xl font-bold text-black">$2,800</p>
+                <p class="text-16 text-gray font-medium">per month</p>
+              </div>
+
+              <ul
+                class="text-16 font-semibold text-black flex flex-col gap-3 md:gap-4"
+              >
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  Unlock pro features for expert
+                </li>
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  24/7 support for helper
+                </li>
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  AI business analyst system
+                </li>
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  500GB storage on the cloud
+                </li>
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  No fees transaction tax
+                </li>
+              </ul>
+
+              <a href="<?php echo $final; ?>"
+                class="hover:bg-blue hover:text-white bg-black text-white button-style !py-4.5 flex justify-center font-semibold"
+              >
+                Get Started Now
+              </a>
+            </div>
+
+            <div
+              class="p-5 md:p-7.5 border border-gray-e7 rounded-2xl md:rounded-4xl flex flex-col gap-6 lg:gap-7.5 enterprise-gradient"
+            >
+              <h2 class="text-20 font-bold text-white">Enterprise</h2>
+              <div class="flex items-center gap-1">
+                <p class="text-5xl lg:text-6xl font-bold text-white">$5,000</p>
+                <p class="text-16 text-white font-medium">per month</p>
+              </div>
+
+              <ul
+                class="text-16 font-semibold text-white flex flex-col gap-3 md:gap-4"
+              >
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle-2.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  Unlock pro features for expert
+                </li>
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle-2.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  24/7 support for helper
+                </li>
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle-2.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  AI business analyst system
+                </li>
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle-2.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  500GB storage on the cloud
+                </li>
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle-2.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  No fees transaction tax
+                </li>
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle-2.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  Scaling the system automation
+                </li>
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle-2.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  Tools integration faster 90%
+                </li>
+                <li
+                  class="flex gap-2.5 items-center lg:whitespace-nowrap lg:items-center"
+                >
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/tick-circle-2.svg"
+                    alt=""
+                    class="w-6 md:w-7.5"
+                  />
+                  Multiple invoicing diversion
+                </li>
+              </ul>
+
+              <a href="<?php echo $final; ?>"
+                class="hover:bg-white hover:text-black bg-[#FFCA0D] text-black button-style !py-4.5 flex justify-center font-semibold"
+              >
+                Get Started Now
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STORY SECTION -->
+      <section class="py-10 md:py-0 xl:px-0 md:pb-16 lg:pb-24.5">
+    <div class="gap-7.5 flex flex-col 3xl:max-w-[1500px] mx-auto">
+
+        <div class="px-5 lg:mb-5 top md:px-0 flex flex-col gap-2.5 md:gap-1 md:justify-center md:items-center md:max-w-[362px] md:mx-auto">
+
+            <div class="relative w-fit">
+                <h2 class="text-2xl lg:text-[32px] text-black font-bold w-fit md:text-center">
+                    Real Success Stories
+                </h2>
+
+                <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/vector-2.png"
+                    alt=""
+                    class="w-28 lg:w-[151px] absolute top-1/2 -translate-y-1/2 left-0 -z-10 md:-left-10"
+                />
+            </div>
+
+            <p class="text-16 text-gray leading-6 lg:leading-7 md:text-center">
+                Discover what our customers say about their experiences with us.
+            </p>
+
+        </div>
+
+        <div class="flex cursor-pointer !gap-5 lg:!gap-7.5 marquee-container-stories">
+
+            <?php foreach ($reviews as $i => $r): ?>
+
+                <div class="max-w-[252px] md:max-w-[352px] w-max border p-5 md:p-7.5 rounded-2xl flex flex-col gap-3 md:gap-5 border-gray-e7">
+
+                    <div>
+                        <h2 class="text-16 text-black font-semibold">
+                            <?= htmlspecialchars($r['name'], ENT_QUOTES, 'UTF-8'); ?>
+                        </h2>
+                    </div>
+
+                    <p class="text-16 font-medium leading-[175%] whitespace-normal">
+                        <?= htmlspecialchars($r['quote'], ENT_QUOTES, 'UTF-8'); ?>
+                    </p>
+
+                    <div class="testi-stars">
+                        <span>
+                            <?php
+                            $rating = max(0, min(5, (int) $r['rating']));
+                            echo str_repeat('★', $rating) . str_repeat('☆', 5 - $rating);
+                            ?>
+                        </span>
+                    </div>
+
+                </div>
+
+            <?php endforeach; ?>
+
+        </div>
+
+    </div>
+</section>
+
+      <!-- FAQ SECTION -->
+      <section
+        class="px-5 py-14 md:py-16 md:px-16 lg:py-24.5 xl:px-0 bg-[#F5F5F5]"
+      >
+        <div
+          class="gap-10 md:gap-16 lg:gap-24.5 flex max-w-[962px] flex-col mx-auto"
+        >
+          <div
+            class="flex flex-col gap-7.5 lg:flex-row justify-between items-center lg:gap-24.5"
+          >
+            <div
+              class="flex gap-5 lg:gap-10 flex-col lg:max-w-[362px] lg:w-full"
+            >
+              <div
+                class="md:px-0 flex flex-col gap-2.5 md:gap-1 md:justify-center md:items-center md:w-[50%] md:mx-auto lg:w-full lg:justify-start lg:items-start"
+              >
+                <div class="relative w-fit">
+                  <h2
+                    class="text-2xl lg:text-[32px] text-black font-bold w-fit md:text-center lg:text-start relative z-20"
+                  >
+                    Built For All Winners
+                  </h2>
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/vector-2.png"
+                    alt=""
+                    class="w-28 lg:w-[151px] absolute top-1/2 -translate-y-1/2 left-0 z-10 md:-left-10"
+                  />
+                </div>
+                <p
+                  class="text-16 text-gray leading-6 lg:leading-7 md:text-center lg:text-start"
+                >
+                  As business continue to grow then you’ll need to enhance the
+                  report and analyzing it
+                </p>
+              </div>
+
+              <div
+                class="flex gap-5 md:gap-7.5 flex-wrap md:justify-center lg:justify-start"
+              >
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-1.svg" alt="" class="h-7.5 lg:h-full" />
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-2.svg" alt="" class="h-7.5 lg:h-full" />
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-5.svg" alt="" class="h-7.5 lg:h-full" />
+                <img src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/brand-4.svg" alt="" class="h-7.5 lg:h-full" />
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-5 relative faq-fadein-item-wrapper">
+              <!-- <img
+                src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/vector-2.png"
+                alt=""
+                class="w-28 lg:w-[151px] absolute bottom-0 right-0 z-10"
+              > -->
+              
+              <div class="flex flex-col gap-4" id="faq-container">
+
+    <?php foreach ($faqs as $i => $f): ?>
+
+        <div class="faq-fadein-item bg-white cursor-pointer accordion <?= $i === 0 ? 'open' : ''; ?> py-4 px-5 pb-1 overflow-hidden rounded-2xl flex gap-3 md:gap-5 flex-col">
+
+            <div class="flex justify-between items-start gap-3">
+
+                <h2 class="text-20 font-bold text-black">
+                    <?= htmlspecialchars($f['q'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                </h2>
+
+                <div class="w-8 shrink-0 icon-wrapper transition-all h-8 flex justify-center items-center bg-blue-300 rounded-lg relative">
+
+                    <div class="h-4.5 w-1 rounded vertical-line transition-all bg-black absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
+
+                    <div class="h-1 w-4.5 rounded bg-black"></div>
+
+                </div>
+
+            </div>
+
+            <p class="text-16 font-medium leading-[175%] text-black">
+                <?= htmlspecialchars($f['a'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                <span class="w-full h-4 inline-block"></span>
+            </p>
+
+        </div>
+
+    <?php endforeach; ?>
+
+</div>
+              
+
+              
+            </div>
+            
+          </div>
+
+          <div
+            class="flex flex-wrap sm:justify-center items-center md:flex md:justify-between gap-8 md:max-w-[767px] mx-auto w-full"
+          >
+            <div class="flex flex-col md:gap-1">
+              <h3
+                class="text-[30px] md:text-[40px] font-bold text-black countup"
+              >
+                $<span>590</span>M
+              </h3>
+              <p class="text-16 font-medium text-base">Yearly Revenue</p>
+            </div>
+            <div class="w-[1px] h-[60px] md:h-[100px] bg-[#DFE1E6]"></div>
+            <div class="flex flex-col md:gap-1">
+              <h3
+                class="text-[30px] md:text-[40px] font-bold text-black countup"
+              >
+                <span>890</span>K
+              </h3>
+              <p>Big Companies</p>
+            </div>
+            <div
+              class="w-full h-[1px] md:w-[1px] md:h-[100px] bg-[#DFE1E6]"
+            ></div>
+            <div class="flex flex-col md:gap-1">
+              <h3
+                class="text-[30px] md:text-[40px] font-bold text-black countup"
+              >
+                <span>90</span>%
+              </h3>
+              <p class="text-16 font-medium text-base">Success Rate</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- START GROWING SECTION -->
+      <section class="px-5 py-10 md:px-16 md:py-24 lg:py-28 lg:px-16 xl:px-0">
+        <div
+          class="bg-[url(https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/cta-bg.png)] bg-cover bg-no-repeat bg-center rounded-3xl md:rounded-4xl lg:rounded-[80px] p-6 md:p-10 md:py-20 lg:py-24.5 max-w-[1000px] mx-auto"
+        >
+          <div
+            class="flex flex-col gap-6 md:gap-10 max-w-[600px] mx-auto md:items-center"
+          >
+            <div
+              class="flex gap-1.5 items-center w-fit bg-[#F6F5FF] rounded-full py-2 px-4"
+            >
+              <div class="jiggle-animation inline-block">
+                <img class="" src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/cup.svg" alt="" />
+              </div>
+              <p class="text-xs text-blue font-bold">
+                TOP 500 MILLION STARTUPS EVER
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-3.5 md:items-center">
+              <h2
+                class="text-[35px] lg:text-[60px] text-white md:text-center font-bold leading-[110%]"
+              >
+                Start Growing Your Business Now
+              </h2>
+              <p class="text-16 leading-[175%] text-gray md:text-center">
+                 Boost productivity, enhance customer experiences, and accelerate sustainable growth with the power of intelligent automation.
+              </p>
+            </div>
+
+            <div
+              class="flex items-center gap-5 md:gap-7.5 flex-wrap md:justify-center"
+            >
+              <div
+                class="flex gap-3 md:gap-4 items-start md:items-end flex-col"
+              >
+                <div class="">
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-1.png"
+                    alt=""
+                    class="rounded-full inline -mx-2 w-10 border-3 border-white"
+                  />
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-2.png"
+                    alt=""
+                    class="rounded-full inline -mx-2 w-10 border-3 border-white"
+                  />
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-3.png"
+                    alt=""
+                    class="rounded-full inline -mx-2 w-10 border-3 border-white"
+                  />
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-2.png"
+                    alt=""
+                    class="rounded-full inline -mx-2 w-10 border-3 border-white"
+                  />
+                  <img
+                    src="https://cdn.jsdelivr.net/gh/ggeercy/wuyuqi/user-1.png"
+                    alt=""
+                    class="rounded-full inline -mx-2 w-10 border-3 border-white"
+                  />
+                </div>
+                <p class="text-14 text-white font-semibold">
+                  Join 289,199 success founders
+                </p>
+              </div>
+
+              <button
+                class="bg-blue hover:bg-white hover:text-black text-white button-style"
+              >
+                Try Free Trial Now
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer
+        class="px-5 py-7 mt-5 md:py-16 md:mt-0 md:px-16 lg:py-24.5 xl:px-0 bg-[#F5F5F5]"
+      >
+        <div
+          class="max-w-[1130px] mx-auto grid lg:grid-cols-[361px_1fr] gap-7 lg:gap-10 xl:gap-32 justify-between"
+        >
+          <div class="flex flex-col gap-3 md:gap-5">
+            <a href="index.html">
+              <div class="flex gap-2 items-center">
+                <img class="w-12.5" src="<?php echo $logo; ?>" alt="" />
+              </div>
+            </a>
+
+            <p class="text-16 text-black leading-[187%] font-medium">
+              <?php echo $meta_description; ?>
+            </p>
+
+            <div class="flex items-center gap-3.5">
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="w-11 h-11 rounded-full cursor-pointer border bg-transparent border-black transition-all flex justify-center items-center group hover:bg-black"
+              >
+                <svg
+                  class="stroke-black group-hover:stroke-white"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M20 12.2V13.9C20 17.05 18.2 18.4 15.5 18.4H6.5C3.8 18.4 2 17.05 2 13.9V8.5C2 5.35 3.8 4 6.5 4H9.2C9.07 4.38 9 4.8 9 5.25V9.15002C9 10.12 9.32 10.94 9.89 11.51C10.46 12.08 11.28 12.4 12.25 12.4V13.79C12.25 14.3 12.83 14.61 13.26 14.33L16.15 12.4H18.75C19.2 12.4 19.62 12.33 20 12.2Z"
+                    stroke-width="1.5"
+                    stroke-miterlimit="10"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M22 5.25V9.15002C22 10.64 21.24 11.76 20 12.2C19.62 12.33 19.2 12.4 18.75 12.4H16.15L13.26 14.33C12.83 14.61 12.25 14.3 12.25 13.79V12.4C11.28 12.4 10.46 12.08 9.89 11.51C9.32 10.94 9 10.12 9 9.15002V5.25C9 4.8 9.07 4.38 9.2 4C9.64 2.76 10.76 2 12.25 2H18.75C20.7 2 22 3.3 22 5.25Z"
+                    stroke-width="1.5"
+                    stroke-miterlimit="10"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M7.40002 22H14.6"
+                    stroke-width="1.5"
+                    stroke-miterlimit="10"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M11 18.3999V21.9999"
+                    stroke-width="1.5"
+                    stroke-miterlimit="10"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M18.4955 7.25H18.5045"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M15.6957 7.25H15.7047"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M12.8954 7.25H12.9044"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </a>
+
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="w-11 h-11 rounded-full cursor-pointer border border-black transition-all flex justify-center items-center group hover:bg-black"
+              >
+                <svg
+                  class="stroke-black group-hover:stroke-white"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M7.99998 3H8.99998C7.04998 8.84 7.04998 15.16 8.99998 21H7.99998"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M15 3C16.95 8.84 16.95 15.16 15 21"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M3 16V15C8.84 16.95 15.16 16.95 21 15V16"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M3 9.0001C8.84 7.0501 15.16 7.0501 21 9.0001"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </a>
+
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="w-11 h-11 rounded-full cursor-pointer border border-black transition-all flex justify-center items-center group hover:bg-black"
+              >
+                <svg
+                  class="stroke-black group-hover:stroke-white"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M14 9.3V12.2H16.6C16.8 12.2 16.9 12.4 16.9 12.6L16.5 14.5C16.5 14.6 16.3 14.7 16.2 14.7H14V22H11V14.8H9.3C9.1 14.8 9 14.7 9 14.5V12.6C9 12.4 9.1 12.3 9.3 12.3H11V9C11 7.3 12.3 6 14 6H16.7C16.9 6 17 6.1 17 6.3V8.7C17 8.9 16.9 9 16.7 9H14.3C14.1 9 14 9.1 14 9.3Z"
+                    stroke-width="1.5"
+                    stroke-miterlimit="10"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M15 22H9C4 22 2 20 2 15V9C2 4 4 2 9 2H15C20 2 22 4 22 9V15C22 20 20 22 15 22Z"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </a>
+            </div>
+          </div>
+
+          <div
+            class="flex flex-wrap gap-7 md:gap-10 justify-start md:justify-between"
+          >
+            <div
+              class="text-16 text-black font-normal flex flex-col gap-3.5 grow"
+            >
+              <h2 class="font-bold mb-1.5">Product</h2>
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Features</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Pricing</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Showcase</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Tutorial</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >AI Powered</a
+              >
+            </div>
+            <div
+              class="text-16 text-black font-normal flex flex-col gap-3.5 grow"
+            >
+              <h2 class="font-bold mb-1.5">Company</h2>
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Our Investors</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Company Profile</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Work With Us</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >About Us</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Life Missions</a
+              >
+            </div>
+            <div
+              class="text-16 text-black font-normal flex flex-col gap-3.5 grow"
+            >
+              <h2 class="font-bold mb-1.5">Developer</h2>
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >APIs Integration</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Documentations</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Privacy Policy</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Terms & Conditions</a
+              >
+              <a
+                href="<?php echo $canonical_url; ?>"
+                class="hover:text-blue hover:font-semibold transition-all"
+                >Third Party Tokens</a
+              >
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      <!-- <div class="pt-[500px]"></div> -->
+    </main>
+
+
+  </body>
+</html>

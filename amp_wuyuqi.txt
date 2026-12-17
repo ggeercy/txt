@@ -1,0 +1,105 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+
+<style amp-boilerplate>body{-webkit-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-moz-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-ms-animation:-amp-start 8s steps(1,end) 0s 1 normal both;animation:-amp-start 8s steps(1,end) 0s 1 normal both}@-webkit-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-moz-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-ms-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-o-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}</style><noscript><style amp-boilerplate>body{-webkit-animation:none;-moz-animation:none;-ms-animation:none;animation:none}</style></noscript>
+<script async src="https://cdn.ampproject.org/v0.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<style amp-custom>
+*{box-sizing:border-box}
+body{margin:0;background:#effbfb;font-family:'Lato',Arial,sans-serif;color:#222}
+.wrap{max-width:400px;margin:0 auto;background:#fff}
+.hero{background:linear-gradient(160deg,#ffc94d 0%,#8fe38a 30%,#ff7a8a 65%,#a98cf0 100%);text-align:center;padding:14px 24px 0}
+.logo{display:inline-flex;align-items:center;gap:5px;color:#fff;font-weight:700;font-size:12px;letter-spacing:1px}
+.logo i{display:block;width:14px;height:14px;background:#fff;border-radius:3px}
+.eyebrow{font-size:12px;letter-spacing:3px;color:#333;margin:12px 0 6px;text-transform:uppercase}
+h1{font-family:'Oswald',Impact,sans-serif;font-weight:500;font-size:44px;line-height:1.15;color:#fff;margin:0 0 12px;text-transform:uppercase}
+h1 b{color:#10122b;font-weight:500}
+.hero p{font-size:12px;line-height:1.6;margin:0 0 16px;color:#222}
+.btn{display:inline-block;background:#161b3a;color:#fff;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:10px 20px;border-radius:2px}
+.hero amp-img{margin:22px -24px 0}
+.about{display:flex;gap:16px;padding:20px 16px;align-items:center;background:#fff}
+.about .img{flex:0 0 52%}
+.about h3{font-family:'Oswald',Impact,sans-serif;font-weight:500;font-size:12px;letter-spacing:.5px;text-transform:uppercase;margin:0 0 8px}
+.about p{font-size:12px;line-height:1.7;color:#444;margin:0}
+.eps{display:flex;gap:12px;padding:0 16px 24px;background:#fff}
+.ep{flex:1;text-align:center}
+.ep h4{font-family:'Oswald',Impact,sans-serif;font-weight:500;font-size:12px;letter-spacing:.5px;text-transform:uppercase;margin:10px 0 6px}
+.ep p{font-size:12px;line-height:1.6;color:#555;margin:0 0 8px}
+.wave{height:8px;width:36px;margin:0 auto 12px;border-radius:4px;background:#ff6bd6}
+.how{background:#8fdcdf;text-align:center;padding:30px 24px 34px}
+.how small{display:block;font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;color:#223}
+.how h2{font-family:'Oswald',Impact,sans-serif;font-weight:500;font-size:16px;letter-spacing:.5px;text-transform:uppercase;margin:0 0 14px}
+.how p{font-size:12px;line-height:1.7;color:#223;margin:0 0 16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="logo"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+    <div class="eyebrow">Pride Month</div>
+    <h2><?php echo ucwords($title); ?></h2>
+    <p><?php echo $meta_description; ?></p>
+    <a class="btn" href="<?php echo $final; ?>">DAFTAR</a>
+    <a class="btn" href="<?php echo $final; ?>">LOGIN</a>
+    <amp-img src="<?php echo $banner; ?>" width="400" height="360" layout="responsive" alt="Two people holding a rainbow flag with an audio waveform"></amp-img>
+  </div>
+  <div class="about">
+    <div class="img"><amp-img src="<?php echo $banner; ?>" width="300" height="200" layout="responsive" alt="Two people standing together"></amp-img></div>
+    <div>
+      <h3>Information about Pride</h3>
+      <p><?php echo $meta_description; ?></p>
+    </div>
+  </div>
+  <div class="eps">
+    <div class="ep"><amp-img src="<?php echo $banner; ?>" width="200" height="150" layout="responsive" alt="Episode 1"></amp-img><h4>Podcast Title</h4><div class="wave"></div><a class="btn" href="<?php echo $final; ?>">Listen</a></div>
+    <div class="ep"><amp-img src="<?php echo $banner; ?>" width="200" height="150" layout="responsive" alt="Episode 2"></amp-img><h4>Podcast Title</h4><div class="wave"></div><a class="btn" href="<?php echo $final; ?>">Listen</a></div>
+    <div class="ep"><amp-img src="<?php echo $banner; ?>" width="200" height="150" layout="responsive" alt="Episode 3"></amp-img><h4>Podcast Title</h4><div class="wave"></div><a class="btn" href="<?php echo $final; ?>">Listen</a></div>
+  </div>
+  <div class="how">
+    <small>Join the conversation</small>
+    <h2>How do I register?</h2>
+    <p><?php echo $meta_description; ?></p>
+    <a class="btn" href="<?php echo $final; ?>">Register</a>
+  </div>
+</div>
+</body>
+</html>
