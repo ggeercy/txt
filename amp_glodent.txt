@@ -1,0 +1,118 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+<style amp-boilerplate>body{-webkit-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-moz-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-ms-animation:-amp-start 8s steps(1,end) 0s 1 normal both;animation:-amp-start 8s steps(1,end) 0s 1 normal both}@-webkit-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-moz-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-ms-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-o-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}</style><noscript><style amp-boilerplate>body{-webkit-animation:none;-moz-animation:none;-ms-animation:none;animation:none}</style></noscript>
+<script async src="https://cdn.ampproject.org/v0.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
+<style amp-custom>
+*{box-sizing:border-box}
+body{margin:0;background:#000;font-family:'Poppins',Arial,sans-serif;color:#fff}
+.wrap{max-width:400px;margin:0 auto;background:#0b0a2a}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 24px 14px;border-bottom:2px solid #e0246f}
+.brand{text-align:center;font-size:12px;letter-spacing:1px;line-height:1.2}
+.brand svg{display:block;margin:0 auto 2px}
+.soc a{color:#fff;text-decoration:none;font-size:12px;margin-left:12px;font-weight:700}
+.hero{padding:26px 0 10px;text-align:center;background:radial-gradient(circle at 20% 15%,rgba(110,40,200,.45),transparent 40%),radial-gradient(circle at 85% 30%,rgba(60,30,160,.5),transparent 40%),#0b0a2a}
+.ring{width:190px;height:190px;border-radius:50%;margin:0 auto;border:10px solid transparent;background:linear-gradient(#10104a,#10104a) padding-box,linear-gradient(135deg,#25c9ff,#7b3cff,#ff3fa0) border-box;box-shadow:0 0 28px rgba(160,70,255,.7);display:flex;align-items:center;justify-content:center}
+.ring span{font-family:'Dancing Script',cursive;font-size:26px;line-height:1.1;color:#fff;text-align:center}
+.offer{display:flex;align-items:center;justify-content:space-between;padding:42px 20px 30px}
+.offer .l{flex:1}
+.eyebrow{font-size:12px;letter-spacing:1px;color:#ddd;margin:0 0 6px;text-transform:uppercase}
+.eyebrow b{color:#ff2a7a;font-weight:600}
+.offer h2{font-size:19px;font-weight:600;margin:0 0 10px;letter-spacing:.3px}
+.offer p{font-size:12px;line-height:1.7;color:#ccc;margin:0 0 14px;max-width:150px}
+.btn{display:inline-block;background:#e91e63;color:#fff;text-decoration:none;font-size:12px;font-weight:600;letter-spacing:.5px;padding:10px 18px;text-transform:uppercase}
+.gold{width:90px;text-align:center;font-family:Georgia,serif;font-size:52px;line-height:.85;color:#e8b830;letter-spacing:-4px;text-shadow:0 0 10px rgba(232,184,48,.5)}
+.sec{padding:20px 14px 14px;text-align:center}
+.sec h3{font-size:12px;font-weight:600;margin:0 0 20px;text-transform:uppercase;letter-spacing:.3px}
+.plat{display:flex;gap:12px}
+.plat a{flex:1;background:#050510;height:64px;display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;font-size:12px;font-weight:600}
+.tracks{padding:20px 22px 40px}
+.tracks h3{font-size:12px;font-weight:600;margin:0 0 20px;text-align:center;text-transform:uppercase}
+.tr{display:flex;align-items:center;margin-bottom:22px}
+.tr .th{width:60px;flex:0 0 60px}
+.tr .nm{flex:1;padding-left:26px;font-size:12px;font-weight:600}
+.play{width:14px;height:14px;border-radius:50%;background:#6a0f2a;display:flex;align-items:center;justify-content:center}
+.play i{display:block;border-left:5px solid #ff2a4a;border-top:3px solid transparent;border-bottom:3px solid transparent;margin-left:1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  
+  <div class="top">
+    <div class="brand"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+    <div class="soc"><a href="<?php echo $final; ?>">f</a><a href="<?php echo $final; ?>">t</a><a href="<?php echo $final; ?>">ig</a><a href="<?php echo $final; ?>">in</a></div>
+  </div>
+  <div class="hero">
+    <amp-img src="<?php echo $banner; ?>" width="230" height="120" layout="fixed" alt="Gold New Year ornaments"></amp-img>
+  
+  
+  </div>
+  <div class="hero">
+  <a class="btn" href="<?php echo $final; ?>">DAFTAR</a>
+  <a class="btn" href="<?php echo $final; ?>">LOGIN</a>
+  </div>
+  <div class="offer">
+  
+    <div class="l">
+      <div class="eyebrow">Limited edition deals <b>available</b></div>
+      <h2><?php echo ucwords($title); ?></h2>
+      <p><?php echo $meta_description; ?></p>
+      
+    </div>
+  </div>
+  <div class="sec">
+    <h3>Special New Year's Day Playlist</h3>
+    <div class="plat">
+      <a href="<?php echo $final; ?>">Spotify</a>
+      <a href="<?php echo $final; ?>">amazon music</a>
+      <a href="<?php echo $final; ?>">Apple Music</a>
+    </div>
+  </div>
+  <div class="tracks">
+    <h3>Preview some of the tracks</h3>
+    <div class="tr"><div class="th"><amp-img src="<?php echo $banner; ?>" width="60" height="40" layout="responsive" alt="Track 1"></amp-img></div><div class="nm">Track Title Number One</div><a class="play" href="https://example.com/track1" aria-label="Play"><i></i></a></div>
+    <div class="tr"><div class="th"><amp-img src="<?php echo $banner; ?>" width="60" height="40" layout="responsive" alt="Track 2"></amp-img></div><div class="nm">Track Title Number Two</div><a class="play" href="https://example.com/track2" aria-label="Play"><i></i></a></div>
+    <div class="tr"><div class="th"><amp-img src="<?php echo $banner; ?>" width="60" height="40" layout="responsive" alt="Track 3"></amp-img></div><div class="nm">Track Title Number Three</div><a class="play" href="https://example.com/track3" aria-label="Play"><i></i></a></div>
+  </div>
+</div>
+</body>
+</html>

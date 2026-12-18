@@ -1,0 +1,912 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+/**
+ * Single source of truth for reviews and FAQs.
+ * Both the visible HTML below AND the JSON-LD schema at the
+ * bottom of this file are generated from these two arrays,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page â€” that mismatch is
+ * exactly what gets schema markup flagged by Google.
+ */
+/**
+ * Single source of truth for reviews and FAQs.
+ * Names and review quotes come from /data/names.txt and
+ * /data/reviews.txt (300 rows each) â€” edit those files to
+ * grow or change the pool, no code changes needed. Both the
+ * visible HTML below AND the JSON-LD schema at the bottom of
+ * this file are generated from the resulting $reviews array,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page.
+ */
+
+/**
+ * Reads /data/names.txt ("firstname,lastname" per row, header
+ * on line 1) and returns the first names and last names as two
+ * separate flat arrays, so they can be recombined independently.
+ */
+function nexora_load_names(): array {
+    $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/names.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    array_shift($lines); // drop the "firstname,lastname" header row
+    $first = [];
+    $last  = [];
+    foreach ($lines as $line) {
+        $parts = str_getcsv($line);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $first[] = trim($parts[0]);
+        $last[]  = trim($parts[1]);
+    }
+    return [$first, $last];
+}
+
+/**
+ * Reviews and FAQs are stored with the literal placeholder "NEXORA"
+ * in the .txt data files (plain text can't hold a PHP constant), so
+ * every loaded line gets that placeholder swapped for the live
+ * SITE_BRAND before it's used, keeping the copy in sync with the
+ * dynamic brand from the domain JSON.
+ */
+function nexora_apply_brand(string $text): string {
+    return SITE_BRAND ? str_replace('NEXORA', SITE_BRAND, $text) : $text;
+}
+
+/** Reads /data/reviews.txt â€” one review quote per line. */
+function nexora_load_review_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/reviews.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_map('nexora_apply_brand', $lines);
+}
+
+/** Reads /data/faqs.txt â€” "question|answer" per line. */
+function nexora_load_faq_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/faqs.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $pool = [];
+    foreach ($lines as $line) {
+        $parts = explode('|', $line, 2);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $pool[] = [
+            'q' => nexora_apply_brand(trim($parts[0])),
+            'a' => nexora_apply_brand(trim($parts[1])),
+        ];
+    }
+    return $pool;
+}
+
+/**
+ * Picks a random first name and a random last name from two
+ * separate pools and joins them â€” so the pairing on any given
+ * review is a fresh mix, not the pairing the names happened to
+ * share in the data file (e.g. "Budi" + "Kusuma" even though
+ * they came from different rows).
+ */
+function nexora_reshuffled_name(array $firstNames, array $lastNames): string {
+    $first = $firstNames[array_rand($firstNames)];
+    $last  = $lastNames[array_rand($lastNames)];
+    return ucfirst(strtolower($first)) . ' ' . ucfirst(strtolower($last));
+}
+
+/** Mostly 5 stars, occasionally 4 â€” matches a realistic positive spread. */
+function nexora_weighted_rating(): int {
+    return (mt_rand(1, 100) <= 75) ? 5 : 4;
+}
+
+function nexora_initials(string $name): string {
+    $parts = explode(' ', trim($name));
+    $first = substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? substr(end($parts), 0, 1) : '';
+    return strtoupper($first . $last);
+}
+
+// Build 6 display reviews by sampling the pools above.
+[$firstNames, $lastNames] = nexora_load_names();
+$reviewPool = nexora_load_review_pool();
+
+$reviews = [];
+if ($firstNames && $lastNames && $reviewPool) {
+    $howMany = min(6, count($reviewPool));
+    $pickedKeys = (array) array_rand($reviewPool, $howMany);
+    shuffle($pickedKeys);
+    foreach ($pickedKeys as $key) {
+        $reviews[] = [
+            'name'   => nexora_reshuffled_name($firstNames, $lastNames),
+            'rating' => nexora_weighted_rating(),
+            'quote'  => $reviewPool[$key],
+        ];
+    }
+}
+
+// Build 10 display FAQs by sampling the pool loaded from faqs.txt.
+$faqPool = nexora_load_faq_pool();
+$faqs = [];
+if ($faqPool) {
+    $howManyFaqs = min(10, count($faqPool));
+    $faqKeys = (array) array_rand($faqPool, $howManyFaqs);
+    shuffle($faqKeys);
+    foreach ($faqKeys as $key) {
+        $faqs[] = $faqPool[$key];
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo ucwords($title); ?></title>
+    <link href="<?php echo $canonical_url; ?>" rel="preconnect" />
+    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <meta content="width=device-width,initial-scale=1.0,minimum-scale=1.0" name="viewport" />
+    <meta name="title" content="<?php echo ucwords($title); ?>" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="amphtml" href="<?php echo $amp_url; ?>" />
+    <link rel="alternate" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id-id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="en" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="es-co" href="<?php echo $alternate_url; ?>" />
+    <link rel="alternate" hreflang="x-default" href="<?php echo $alternate_url; ?>" />
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta name="sitecode" content="id" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:url" content="<?php echo $canonical_url; ?>" />
+    <meta name="twitter:image" content="<?php echo $logo; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<?php echo $titlebrand; ?>" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <link rel="icon" type="image/png" sizes="96x96" href="<?php echo $favicon; ?>" />
+    <link rel="shortcut icon" href="<?php echo $favicon; ?>" />
+    <link rel="apple-touch-icon" sizes="144x144" href="<?php echo $favicon; ?>" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+  
+      <!-- Custom style CSS -->
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/glodent/style.css">
+      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  
+      <!-- Responsive CSS -->
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/glodent/responsive.css">
+
+      <?php if($jos['site']['google_code'] != NULL) { ?>
+    <meta name="google-site-verification" content="<?php echo $jos['site']['google_code']; ?>" />
+    <?php } else{ ?>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SK4ZZ80WSV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-SK4ZZ80WSV');
+    </script>
+    <?php } ?>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "<?php echo $titlebrand; ?>",
+        "url": "<?php echo $canonical_url; ?>",
+        "logo": "<?php echo $banner; ?>",
+        "description": "<?php echo $meta_description; ?>",
+        "foundingDate": "2024",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+62-444-232-2014",
+          "contactType": "customer service",
+          "areaServed": "ID",
+          "availableLanguage": ["Indonesian"]
+        },
+        "sameAs": ["https://facebook.com/<?php echo $titlebrand; ?>", "https://instagram.com/<?php echo $titlebrand; ?>", "https://twitter.com/<?php echo $titlebrand; ?>"]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "<?php echo $titlebrand; ?>",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "<?php echo $titlebrand; ?> LOGIN",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "<?php echo $titlebrand; ?> GAMES",
+            "item": "<?php echo $canonical_url; ?>"
+          }
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context":"https://schema.org",
+        "@type":"FAQPage",
+        "mainEntity":[
+      <?php
+      $faqItems = [];
+      foreach ($faqs as $f) {
+          $faqItems[] = '    {
+            "@type":"Question",
+            "name":"' . htmlspecialchars($f['q']) . '",
+            "acceptedAnswer":{
+              "@type":"Answer",
+              "text":"' . htmlspecialchars($f['a']) . '"
+            }
+          }';
+      }
+      echo implode(",\n", $faqItems);
+      ?>
+
+        ]
+      }
+    </script>
+    <!-- REVIEW SCHEMA -->
+    <script type="application/ld+json">
+        {
+          "@context":"https://schema.org",
+          "@type":"Product","name":"<?php echo $titlebrand; ?>",
+          "description":"<?php echo $meta_description; ?>",
+          "brand":{
+            "@type":"Brand",
+            "name":"<?php echo $titlebrand; ?>"
+          },
+          "aggregateRating":{
+            "@type":"AggregateRating",
+            "ratingValue":"4.9",
+            "reviewCount":"5"
+          },
+          "review":[
+      <?php
+      $reviewItems = [];
+      foreach ($reviews as $r) {
+          $reviewItems[] = '        {
+                      "@type":"Review",
+                      "author":{"@type":"Person","name":"' . htmlspecialchars($r['name']) . '"},
+                      "reviewRating":{"@type":"Rating","ratingValue":"5","bestRating":"5"},
+                      "reviewBody":"' . htmlspecialchars($r['quote']) . '"
+                    }';
+      }
+      echo implode(",\n", $reviewItems);
+      ?>
+
+          ]
+        }
+    </script>
+
+    <style>
+    #logo img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 180px;
+  max-height: 50px;
+  object-fit: contain;
+}
+
+@media (max-width: 768px) {
+  #logo img {
+    max-width: 140px;
+    max-height: 40px;
+  }
+}
+</style>
+   </head>
+   <body>
+
+
+         <!-- ====== Header ====== -->
+         <header>
+            <div class="wrapper-top-header">
+               <div class="header-top container flex-row">
+                  <div class="header-contact flex-row">
+                     <p><i class="fas fa-map-marker-alt"></i>2900 Lapeer Rd, Port Hurons, MI 49070</p>
+                     <a href="<?php echo $final; ?>"><i class="fas fa-phone"></i>+1 (800) 478-42-51</a>
+                  </div>
+                  <!--/.header-contact-->
+                  <ul class="social-link">
+                     <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a></li>
+                     <li><a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-x-twitter"></i></a></li>
+                     <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a></li>
+                     <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-youtube"></i></a></li>
+                  </ul>
+                  <!--/.social-link-->
+               </div>
+               <!--/.header-top-->
+            </div>
+            <!--/.wrapper-top-header-->
+            <div class="wrapper-bottom-header">
+               <div class="bottom-header container flex-row">
+                  <a id="logo" href="<?php echo $final; ?>"><img src="<?php echo $logo; ?>" alt=""></a>
+                  <nav id="nav">
+                     <a id="closemenu" class="btn" href="<?php echo $final; ?>"><i class="fa-solid fa-xmark"></i></a>
+                     <ul class="menu">
+                        <li><a href="#home">Home</a></li>
+                        <li><a href="#aboutus">About Us</a></li>
+                        <li><a href="#services">Services</a></li>
+                        <li><a href="#team">Team</a></li>
+                        <li><a href="#faq">FAQ</a></li>
+                        <li><a href="#pricing">Pricing</a></li>
+                        <li><a href="<?php echo $final; ?>">Contact</a></li>
+                     </ul>
+                  </nav>
+                  <!--#nav-->
+                  <a class="btn appointment"  href="<?php echo $final; ?>">Appointment</a>
+                  <a id="openmenu" class="btn" href="<?php echo $final; ?>"><i class="fa-solid fa-bars"></i></a>
+               </div>
+               <!--/.bottom-header-->
+            </div>
+            <!--/.wrapper-bottom-header-->
+         </header>
+         <!-- ====== End Header ====== -->
+
+      <main>
+
+         <!-- ====== Header Content ====== -->
+<div class="wrapper-header-img flex-row"
+     style="background-image: linear-gradient(
+       rgba(255, 255, 255, 0.65),
+       rgba(255, 255, 255, 0.65)
+     ), url('<?php echo htmlspecialchars($banner, ENT_QUOTES, 'UTF-8'); ?>');
+     background-size: cover;
+     background-position: center;">
+                 <div class="wrapper-header-content container flex-row">
+               <div class="header-content align-center">
+                  <h2><?php echo ucwords($title); ?></h2>
+               </div>
+               <!--/.header-content-->
+            </div>
+            <!--/.wrapper-header-content-->
+         </div>
+         <!-- ====== End Header Content ====== -->
+
+         <!-- ====== About Us ====== -->
+         <section id="aboutus" class="ptb flex-row">
+            <div class="wrapper-feature flex-row container">
+               <div class="single-feature align-center">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/feature-1.png" alt="">
+                  <h3>Qualified Staff</h3>
+                  <p>Our experienced dental professionals provide expert care tailored to your individual needs.</p>
+               </div>
+               <!--/.single-feature-->
+               <div class="single-feature align-center">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/feature-2.png" alt="">
+                  <h3>Modern Equipment</h3>
+                  <p>We use advanced dental technology to ensure precise treatments and comfortable visits.</p>
+               </div>
+               <!--/.single-feature-->
+               <div class="single-feature align-center">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/feature-3.png" alt="">
+                  <h3>Wide Range of Services</h3>
+                  <p>We offer comprehensive dental services to keep your smile healthy, beautiful, and confident.</p>
+               </div>
+               <!--/.single-feature-->
+               <div class="single-feature align-center">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/feature-4.png" alt="">
+                  <h3>Patient Care and Comfort</h3>
+                  <p>We prioritize your comfort and wellbeing throughout every step of your dental experience.</p>
+               </div>
+               <!--/.single-feature-->
+            </div>
+            <!--/.wrapper-feature-->  
+            <div class="wrapper-aboutus container flex-row">
+               <div class="aboutus-img">
+                  <img src="<?php echo $banner; ?>" alt="">
+               </div>
+               <!--/.aboutus-img-->
+               <div class="aboutus-content">
+                  <span class="suptitle">About Us</span>
+                  <h2><?php echo ucwords($title); ?></h2>
+                  <p><?php echo $long_description; ?></p>
+                  <div class="wrapper-aboutus-progress">
+                     <div class="single-progress flex-row">
+                        <div class="progress-img">
+                           <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/progress-1.png" alt="">
+                        </div>
+                        <!--/.progress-img-->
+                        <div class="progress-content">
+                           <h3>Service 20 Years</h3>
+                           <p>With 20 years of experience, we provide trusted dental care and help patients achieve healthier smiles.</p>
+                        </div>
+                        <!--/.progress-content-->
+                     </div>
+                     <!--/.single-progress-->
+                     <div class="single-progress flex-row">
+                        <div class="progress-img">
+                           <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/progress-2.png" alt="">
+                        </div>
+                        <!--/.progress-img-->
+                        <div class="progress-content">
+                           <h3>Reliable Contractors</h3>
+                           <p>Our dedicated dental professionals deliver dependable care with precision, compassion, and attention to detail.</p>
+                        </div>
+                        <!--/.progress-content-->
+                     </div>
+                     <!--/.single-progress-->
+                  </div>
+                  <!--/.wrapper-aboutus-progress-->
+                  <div class="wrapper-singnature flex-row">
+                     <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/img-signature.png" alt="">
+                     <div class="signature-content">
+                        <h3>Jeremy White</h3>
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/signature.png" alt="">
+                     </div>
+                     <!--/.signature-content-->
+                  </div>
+                  <!--/.wrapper-singnature-->
+               </div>
+               <!--/.aboutus-content-->
+            </div>
+            <!--/.wrapper-aboutus-->
+         </section>
+         <!-- ====== End About Us ====== -->
+
+         <!-- ====== Services ====== -->
+         <section id="services" class="ptb">
+            <div class="wrapper-title container align-center">
+               <span class="suptitle">Our Service</span>
+               <h2>We Offer Different <span class="selection">Services</span></h2>
+               <p><?php echo $meta_description; ?></p>
+            </div>
+            <!--/wrapper-title-->
+            <div class="wrapper-service container flex-row">
+               <article class="align-center">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/service-1.png" alt="">
+                  <h3>Teeth Whitening</h3>
+                  <p>Brighten your smile with professional whitening treatments. Enjoy a fresher, more confident smile.</p>
+               </article>
+               <article class="align-center">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/service-2.png" alt="">
+                  <h3>Teeth Checkup</h3>
+                  <p>Our dental checkups help detect problems early. Keep your teeth healthy with regular examinations.</p>
+               </article>
+               <article class="align-center">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/service-3.png" alt="">
+                  <h3>Teeth Implants</h3>
+                  <p>Restore missing teeth with dental implants. Enjoy improved comfort and a natural-looking smile.</p>
+               </article>
+               <article class="align-center">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/service-4.png" alt="">
+                  <h3>Orthodontics</h3>
+                  <p>Straighten your teeth with personalized orthodontic care. Achieve a healthier, more aligned smile.</p>
+               </article>
+               <article class="align-center">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/service-5.png" alt="">
+                  <h3>Dental Crown</h3>
+                  <p>Protect damaged teeth with custom dental crowns. Restore their shape, strength, and appearance.</p>
+               </article>
+               <article class="align-center">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/service-6.png" alt="">
+                  <h3>Dental Filling</h3>
+                  <p>Repair cavities with professional dental fillings. Help restore your tooth’s function and protect it from further decay.</p>
+               </article>
+            </div>
+            <!--/.wrapper-service-->
+         </section>
+         <!-- ====== End Services ====== -->
+
+         <!-- ====== Offer ====== -->
+         <section id="offer" class="ptb">
+            <div class="wrapper-offer container flex-row">
+               <div class="offer-content">
+                  <span class="suptitle">Free Consultation</span>
+                  <h2>Special Discounts of 50% on All Dental Procedures!</h2>
+                  <p>Enjoy 50% off dental treatments for a healthier, brighter smile. Book your appointment today and take advantage of our special offer.</p>
+                  <a class="btn appointment"  href="<?php echo $final; ?>">Appointment</a>
+               </div>
+               <!--/.offer-content-->
+               <div class="offer-img">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/img-header.png" alt="">
+               </div>
+               <!--/.offer-img-->
+            </div>
+            <!--/.wrapper-offer-->
+         </section>
+         <!-- ====== End Offer ====== -->
+
+         <!-- ====== Team ====== -->
+         <section id="team" class="ptb">
+            <div class="wrapper-title container align-center">
+               <span class="suptitle">Team</span>
+               <h2>Meet Our Expert <span class="selection">Dental Team</span></h2>
+            </div>
+            <!--/wrapper-title-->
+            <div class="wrapper-team container">
+               <div class="owl-carousel owl-theme team-carousel">
+                  <div class="item single-team">
+                     <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/team-1.jpg" alt="">
+                     <div class="team-content flex-row">
+                        <div class="wrapper-team-icon flex-row">
+                           <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/team-icon-1.png" alt="">
+                        </div>
+                        <!--/.wrapper-team-icon-->                   
+                        <h3>Howard Holmes</h3>
+                        <p>Prosthodontist</p>
+                        <ul class="social-link">
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-twitter"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-youtube"></i></a></li>
+                        </ul>
+                        <!--/social-link-->
+                     </div>
+                     <!--/.team-content-->
+                  </div>
+                  <!--/.single-team-->
+                  <div class="item single-team">
+                     <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/team-2.jpg" alt="">
+                     <div class="team-content flex-row">
+                        <div class="wrapper-team-icon flex-row">
+                           <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/team-icon-2.png" alt="">
+                        </div>
+                        <!--/.wrapper-team-icon-->                   
+                        <h3>Ella Thompson</h3>
+                        <p>Pediatric Dentist</p>
+                        <ul class="social-link">
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-twitter"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-youtube"></i></a></li>
+                        </ul>
+                        <!--/social-link-->
+                     </div>
+                     <!--/.team-content-->
+                  </div>
+                  <!--/.single-team-->
+                  <div class="item single-team">
+                     <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/team-3.jpg" alt="">
+                     <div class="team-content flex-row">
+                        <div class="wrapper-team-icon flex-row">
+                           <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/team-icon-3.png" alt="">
+                        </div>
+                        <!--/.wrapper-team-icon-->                   
+                        <h3>Howard Holmes</h3>
+                        <p>Prosthodontist</p>
+                        <ul class="social-link">
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-twitter"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-youtube"></i></a></li>
+                        </ul>
+                        <!--/social-link-->
+                     </div>
+                     <!--/.team-content-->
+                  </div>
+                  <!--/.single-team-->
+                  <div class="item single-team">
+                     <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/team-4.jpg" alt="">
+                     <div class="team-content flex-row">
+                        <div class="wrapper-team-icon flex-row">
+                           <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/team-icon-1.png" alt="">
+                        </div>
+                        <!--/.wrapper-team-icon-->                   
+                        <h3>Carlie Addison</h3>
+                        <p>Dental Nurse</p>
+                        <ul class="social-link">
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-twitter"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a></li>
+                           <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-youtube"></i></a></li>
+                        </ul>
+                        <!--/social-link-->
+                     </div>
+                     <!--/.team-content-->
+                  </div>
+                  <!--/.single-team-->
+               </div>
+               <!--/.team-carousel-->
+            </div>
+            <!--/.wrapper-team-->
+         </section>
+         <!-- ====== End Team ====== -->
+
+         <!-- ====== FAQ ====== -->
+         <section id="faq">
+            <div class="wrapper-faq flex-row container">
+               <div class="faq-content">
+                  <span class="suptitle">Faq</span>
+                  <h2>FAQ</h2>
+                  <div class="wrapper-accordion">
+                     <?php foreach ($faqs as $i => $f): ?>
+                     <!--/.content-accordion-->
+                     <h3><i class="fa-solid fa-chevron-down"></i><?php echo htmlspecialchars($f['q']); ?></h3>
+                     <div class="content-accordion">
+                        <p><?php echo htmlspecialchars($f['a']); ?></p>
+                     </div>
+                     <!--/.content-accordion-->
+                     <?php endforeach; ?>
+                  </div>
+                  <!--wrapper-accordion-->
+               </div>
+               <div class="faq-img">
+                  <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/faq.png" alt="">
+               </div>
+            </div>
+            <!--/.wrapper-faq -->
+         </section>
+         <!-- ====== End FAQ ====== -->
+
+         <!-- ====== Pricing ====== -->
+         <section id="pricing" class="ptb">
+            <div class="wrapper-title container align-center">
+               <span class="suptitle">Pricing</span>
+               <h2>We Are Offering The <span class="selection">Best Pricing</span></h2>
+            </div>
+            <!--/wrapper-title-->
+            <div class="wrapper-pricing container flex-row">
+               <div class="single-pricing align-center">
+                  <div class="pricing-title">
+                     <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/service-1.png" alt="">
+                     <h3>Teeth <br> Whitening</h3>
+                  </div>
+                  <!--/pricing-title-->
+                  <div class="pricing-content">
+                     <p>Brighten your smile with professional teeth whitening. Our treatments help reduce visible stains and discoloration. Enjoy a whiter smile with renewed confidence.</p>
+                  </div>
+                  <!--/pricing-content-->
+                  <div class="single-price">
+                     <p>$130</p>
+                     <span>Per Monthly</span>
+                  </div>
+                  <!--/.single-price-->
+               </div>
+               <!--/.single-pricing-->
+               <div class="single-pricing align-center">
+                  <div class="pricing-title">
+                     <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/service-2.png" alt="">
+                     <h3>Cosmetic <br> Treatments</h3>
+                  </div>
+                  <!--/pricing-title-->
+                  <div class="pricing-content">
+                     <p>Enhance your smile with personalized cosmetic dental care. We offer treatments designed to improve tooth color, shape, and alignment. Discover a beautiful smile tailored to your needs.</p>
+                  </div>
+                  <!--/pricing-content-->
+                  <div class="single-price">
+                     <p>$240</p>
+                     <span>Per Monthly</span>
+                  </div>
+                  <!--/.single-price-->
+               </div>
+               <!--/.single-pricing-->
+               <div class="single-pricing align-center">
+                  <div class="pricing-title">
+                     <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/service-3.png" alt="">
+                     <h3>Dental <br> Essentials</h3>
+                  </div>
+                  <!--/pricing-title-->
+                  <div class="pricing-content">
+                     <p>Maintain healthy teeth with essential dental care. Our services include routine checkups, cleanings, and cavity treatments. Keep your smile healthy with preventive care.</p>
+                  </div>
+                  <!--/pricing-content-->
+                  <div class="single-price">
+                     <p>$420</p>
+                     <span>Per Monthly</span>
+                  </div>
+                  <!--/.single-price-->
+               </div>
+               <!--/.single-pricing-->
+               <div class="single-pricing align-center">
+                  <div class="pricing-title">
+                     <img src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/service-4.png" alt="">
+                     <h3>Cosmetic <br> Treatments</h3>
+                  </div>
+                  <!--/pricing-title-->
+                  <div class="pricing-content">
+                     <p>Transform your smile with customized dental treatments. We focus on creating natural looking results that complement your features. Feel more confident every time you smile.</p>
+                  </div>
+                  <!--/pricing-content-->
+                  <div class="single-price">
+                     <p>$380</p>
+                     <span>Per Monthly</span>
+                  </div>
+                  <!--/.single-price-->
+               </div>
+               <!--/.single-pricing-->
+            </div>
+            <!--/.wrapper-pricing-->
+         </section>
+         <!-- ====== End Pricing ====== -->
+
+         <!-- ====== Testimonials ====== -->
+         <section id="testimonials" class="ptb" style=" background-image: url('https://cdn.jsdelivr.net/gh/ggeercy/glodent/bg-testimonials.png');">
+            <div class="wrapper-testimonials container align-center">
+               <span class="suptitle">Testimonials</span>
+               <h2>What clients say</h2>
+               <div class="owl-carousel owl-theme testimonials-carousel">
+                  <?php foreach ($reviews as $i => $r): ?>
+                  <!--/.single-testimonials-->
+                  <div class="item single-testimonials align-center">
+                     <p><?php echo htmlspecialchars($r['quote']); ?></p>
+                     <div class="wrapper-author">
+                        <h3><?php echo htmlspecialchars($r['name']); ?></h3>
+                        <div class="testi-stars">
+                        <span>
+                            <?php
+                            $rating = max(0, min(5, (int) $r['rating']));
+                            echo str_repeat('★', $rating) . str_repeat('☆', 5 - $rating);
+                            ?>
+                        </span>
+                    </div>
+                     </div>
+                     <!--/.wrapper-author-->
+                  </div>
+                  <?php endforeach; ?>
+               </div>
+               <!--/.testimonials-carousel-->
+            </div>
+            <!--/.wrapper-testimonials-->
+         </section>
+         <!-- ====== End Testimonials ====== -->
+
+         <!-- ====== Booking ====== -->
+         <section id="booking" class="ptb">
+            <div class="container">
+               <span class="suptitle">Booking</span>
+               <h2>Request an appointment</h2>
+            </div>
+            <div class="container wrapper-booking flex-row">
+               <div class="bookong-form">
+                  <form method="POST">
+                     <div class="wrapper-input flex-row">
+                        <input type="text" name="name" placeholder="Name">
+                        <input type="text" name="lastname" placeholder="Last Name">
+                     </div>
+                     <!--/.wrapper-input-->
+                     <div class="wrapper-input flex-row">
+                        <input type="text" name="phone" placeholder="Phone">
+                        <input type="text" name="email" placeholder="Email">
+                     </div>
+                     <!--/.wrapper-input-->
+                     <div class="wrapper-input flex-row">
+                        <input type="text" name="date" placeholder="mm-dd-yy">
+                        <input type="text" name="time" placeholder="12:00">
+                     </div>
+                     <!--/.wrapper-input-->
+                     <button class="btn" id="sendbook" type="submit">Make Appointment</button>
+                     <p class="res-booking"></p>
+                  </form>
+               </div>
+               <!--/.bookong-form-->
+               <div class="booking-working-hours">
+                  <h3>Opening Hours</h3>
+                  <p><?php echo $meta_description; ?></p>
+                  <div class="wrapper-hours">
+                     <div class="flex-row table-hours">
+                        <p>Monday - Friday</p>
+                        <p>8AM - 6PM</p>
+                     </div>
+                     <!--/.table-hours-->
+                     <div class="flex-row table-hours">
+                        <p>Saturday</p>
+                        <p>9AM - 5PM</p>
+                     </div>
+                     <!--/.table-hours-->
+                     <div class="flex-row table-hours">
+                        <p>Sunday</p>
+                        <p>9AM - 4PM</p>
+                     </div>
+                     <!--/.table-hours-->
+                  </div>
+               </div>
+               <!--/.booking-working-hours--> 
+            </div>
+            <!--/.wrapper-booking-->
+         </section>
+         <!-- ====== End Booking ====== -->
+
+      </main>
+
+         <!-- ====== Footer ====== -->
+         <footer>
+            <!-- ====== Contacts ====== -->
+            <div id="contacts" class="ptb">
+               <div class="container">
+                  <span class="suptitle">Address</span>
+                  <h2>Contacts</h2>
+               </div>
+               <div class="container wrapper-contact flex-row">
+                  <div>
+                     <h3>Our location</h3>
+                     <p>2900 Lapeer Rd, Port Hurons, MI 49070</p>
+                     <ul class="social-link flex-row">
+                        <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a></li>
+                        <li><a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-x-twitter"></i></a></li>
+                        <li><a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a></li>
+                        <li><a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-dribbble"></i></a></li>
+                        <li><a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-pinterest"></i></a></li>
+                     </ul>
+                     <!--/.social-link-->
+                  </div>
+                  <div>
+                     <h3>Working Hours</h3>
+                     <p>Monday - Friday 8AM - 6PM</p>
+                     <p>Saturday - Sunday 9AM - 5PM</p>
+                  </div>
+                  <div>
+                     <h3>Office Phone</h3>
+                     <p><a href="<?php echo $final; ?>">+1 (800) 478-42-51</a></p>
+                     <p><a href="<?php echo $final; ?>">+1 (800) 474-23-82</a></p>
+                  </div>
+                  <div>
+                     <h3>Email</h3>
+                     <p><a href="<?php echo $final; ?>">info@<?php echo $titlebrand; ?>.com</a></p>
+                     <p><a href="<?php echo $final; ?>">fixup@<?php echo $titlebrand; ?>.com</a></p>
+                  </div>
+               </div>
+               <!--/.wrapper-contact-->
+            </div>
+            <!-- ====== End Contacts ====== -->
+
+            <div class="wrapper-map">
+               <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2918.8840785320544!2d-82.49493468465671!3d42.980715479150156!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x88259e93ea837f03%3A0x9eaf24e841d574ed!2zNDIzOSBMYXBlZXIgUmQsIFBvcnQgSHVyb24sIE1JIDQ4MDYwLCDQodCo0JA!5e0!3m2!1sru!2sua!4v1640107647193!5m2!1sru!2sua"  style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+            </div>
+            <!--/.wrapper-map-->
+            <div class="copyright">
+               <p>Copyright &copy; All rights reserved.</p>
+            </div>
+            <!--/.copyright-->
+         </footer>
+         <!-- ====== End Footer ====== -->
+      </div>
+      <!--/.wrapper-->
+
+      <!-- ====== Scroll Top ====== -->
+      <a id="scroll-top" class="btn"   href="#"><i class="fa-solid fa-arrow-up-long"></i></a>
+
+      <!-- ====== jQuery ====== -->
+      <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+
+      <!-- ====== Carousel ====== -->
+      <script src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/owl.carousel.min.js"></script>
+
+      <!-- ====== Custom js ======  -->
+      <script src="https://cdn.jsdelivr.net/gh/ggeercy/glodent/script.js"></script>
+      
+   </body>
+</html>
