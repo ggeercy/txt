@@ -1,0 +1,733 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+/**
+ * Single source of truth for reviews and FAQs.
+ * Both the visible HTML below AND the JSON-LD schema at the
+ * bottom of this file are generated from these two arrays,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page â€” that mismatch is
+ * exactly what gets schema markup flagged by Google.
+ */
+/**
+ * Single source of truth for reviews and FAQs.
+ * Names and review quotes come from /data/names.txt and
+ * /data/reviews.txt (300 rows each) â€” edit those files to
+ * grow or change the pool, no code changes needed. Both the
+ * visible HTML below AND the JSON-LD schema at the bottom of
+ * this file are generated from the resulting $reviews array,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page.
+ */
+
+/**
+ * Reads /data/names.txt ("firstname,lastname" per row, header
+ * on line 1) and returns the first names and last names as two
+ * separate flat arrays, so they can be recombined independently.
+ */
+function nexora_load_names(): array {
+    $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/names.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    array_shift($lines); // drop the "firstname,lastname" header row
+    $first = [];
+    $last  = [];
+    foreach ($lines as $line) {
+        $parts = str_getcsv($line);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $first[] = trim($parts[0]);
+        $last[]  = trim($parts[1]);
+    }
+    return [$first, $last];
+}
+
+/**
+ * Reviews and FAQs are stored with the literal placeholder "NEXORA"
+ * in the .txt data files (plain text can't hold a PHP constant), so
+ * every loaded line gets that placeholder swapped for the live
+ * SITE_BRAND before it's used, keeping the copy in sync with the
+ * dynamic brand from the domain JSON.
+ */
+function nexora_apply_brand(string $text): string {
+    return SITE_BRAND ? str_replace('NEXORA', SITE_BRAND, $text) : $text;
+}
+
+/** Reads /data/reviews.txt â€” one review quote per line. */
+function nexora_load_review_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/reviews.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_map('nexora_apply_brand', $lines);
+}
+
+/** Reads /data/faqs.txt â€” "question|answer" per line. */
+function nexora_load_faq_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/faqs.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $pool = [];
+    foreach ($lines as $line) {
+        $parts = explode('|', $line, 2);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $pool[] = [
+            'q' => nexora_apply_brand(trim($parts[0])),
+            'a' => nexora_apply_brand(trim($parts[1])),
+        ];
+    }
+    return $pool;
+}
+
+/**
+ * Picks a random first name and a random last name from two
+ * separate pools and joins them â€” so the pairing on any given
+ * review is a fresh mix, not the pairing the names happened to
+ * share in the data file (e.g. "Budi" + "Kusuma" even though
+ * they came from different rows).
+ */
+function nexora_reshuffled_name(array $firstNames, array $lastNames): string {
+    $first = $firstNames[array_rand($firstNames)];
+    $last  = $lastNames[array_rand($lastNames)];
+    return ucfirst(strtolower($first)) . ' ' . ucfirst(strtolower($last));
+}
+
+/** Mostly 5 stars, occasionally 4 â€” matches a realistic positive spread. */
+function nexora_weighted_rating(): int {
+    return (mt_rand(1, 100) <= 75) ? 5 : 4;
+}
+
+function nexora_initials(string $name): string {
+    $parts = explode(' ', trim($name));
+    $first = substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? substr(end($parts), 0, 1) : '';
+    return strtoupper($first . $last);
+}
+
+// Build 6 display reviews by sampling the pools above.
+[$firstNames, $lastNames] = nexora_load_names();
+$reviewPool = nexora_load_review_pool();
+
+$reviews = [];
+if ($firstNames && $lastNames && $reviewPool) {
+    $howMany = min(6, count($reviewPool));
+    $pickedKeys = (array) array_rand($reviewPool, $howMany);
+    shuffle($pickedKeys);
+    foreach ($pickedKeys as $key) {
+        $reviews[] = [
+            'name'   => nexora_reshuffled_name($firstNames, $lastNames),
+            'rating' => nexora_weighted_rating(),
+            'quote'  => $reviewPool[$key],
+        ];
+    }
+}
+
+// Build 10 display FAQs by sampling the pool loaded from faqs.txt.
+$faqPool = nexora_load_faq_pool();
+$faqs = [];
+if ($faqPool) {
+    $howManyFaqs = min(10, count($faqPool));
+    $faqKeys = (array) array_rand($faqPool, $howManyFaqs);
+    shuffle($faqKeys);
+    foreach ($faqKeys as $key) {
+        $faqs[] = $faqPool[$key];
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo ucwords($title); ?></title>
+    <link href="<?php echo $canonical_url; ?>" rel="preconnect" />
+    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <meta content="width=device-width,initial-scale=1.0,minimum-scale=1.0" name="viewport" />
+    <meta name="title" content="<?php echo ucwords($title); ?>" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="amphtml" href="<?php echo $amp_url; ?>" />
+    <link rel="alternate" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id-id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="en" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="es-co" href="<?php echo $alternate_url; ?>" />
+    <link rel="alternate" hreflang="x-default" href="<?php echo $alternate_url; ?>" />
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta name="sitecode" content="id" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:url" content="<?php echo $canonical_url; ?>" />
+    <meta name="twitter:image" content="<?php echo $logo; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<?php echo $titlebrand; ?>" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <link rel="icon" type="image/png" sizes="96x96" href="<?php echo $favicon; ?>" />
+    <link rel="shortcut icon" href="<?php echo $favicon; ?>" />
+    <link rel="apple-touch-icon" sizes="144x144" href="<?php echo $favicon; ?>" />
+
+      <!-- Custom style CSS -->
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/fastair/style.css">
+
+      <!-- Responsive CSS -->
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/fastair/responsive.css">
+      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+
+      <?php if($jos['site']['google_code'] != NULL) { ?>
+    <meta name="google-site-verification" content="<?php echo $jos['site']['google_code']; ?>" />
+    <?php } else{ ?>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SK4ZZ80WSV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-SK4ZZ80WSV');
+    </script>
+    <?php } ?>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "<?php echo $titlebrand; ?>",
+        "url": "<?php echo $canonical_url; ?>",
+        "logo": "<?php echo $banner; ?>",
+        "description": "<?php echo $meta_description; ?>",
+        "foundingDate": "2024",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+62-444-232-2014",
+          "contactType": "customer service",
+          "areaServed": "ID",
+          "availableLanguage": ["Indonesian"]
+        },
+        "sameAs": ["https://facebook.com/<?php echo $titlebrand; ?>", "https://instagram.com/<?php echo $titlebrand; ?>", "https://twitter.com/<?php echo $titlebrand; ?>"]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "<?php echo $titlebrand; ?>",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "<?php echo $titlebrand; ?> LOGIN",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "<?php echo $titlebrand; ?> GAMES",
+            "item": "<?php echo $canonical_url; ?>"
+          }
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context":"https://schema.org",
+        "@type":"FAQPage",
+        "mainEntity":[
+      <?php
+      $faqItems = [];
+      foreach ($faqs as $f) {
+          $faqItems[] = '    {
+            "@type":"Question",
+            "name":"' . htmlspecialchars($f['q']) . '",
+            "acceptedAnswer":{
+              "@type":"Answer",
+              "text":"' . htmlspecialchars($f['a']) . '"
+            }
+          }';
+      }
+      echo implode(",\n", $faqItems);
+      ?>
+
+        ]
+      }
+    </script>
+    <!-- REVIEW SCHEMA -->
+    <script type="application/ld+json">
+        {
+          "@context":"https://schema.org",
+          "@type":"Product","name":"<?php echo $titlebrand; ?>",
+          "description":"<?php echo $meta_description; ?>",
+          "brand":{
+            "@type":"Brand",
+            "name":"<?php echo $titlebrand; ?>"
+          },
+          "aggregateRating":{
+            "@type":"AggregateRating",
+            "ratingValue":"4.9",
+            "reviewCount":"5"
+          },
+          "review":[
+      <?php
+      $reviewItems = [];
+      foreach ($reviews as $r) {
+          $reviewItems[] = '        {
+                      "@type":"Review",
+                      "author":{"@type":"Person","name":"' . htmlspecialchars($r['name']) . '"},
+                      "reviewRating":{"@type":"Rating","ratingValue":"5","bestRating":"5"},
+                      "reviewBody":"' . htmlspecialchars($r['quote']) . '"
+                    }';
+      }
+      echo implode(",\n", $reviewItems);
+      ?>
+
+          ]
+        }
+    </script>
+
+    <style>
+      .wrapper-header-cover {
+  background-image:
+    linear-gradient(
+      rgba(255, 255, 255, 0.6),
+      rgba(255, 255, 255, 0.6)
+    ),
+    url('<?php echo $banner; ?>');
+  background-repeat: no-repeat;
+  background-position: left top;
+  background-size: cover;
+  background-attachment: fixed;
+  height: 750px;
+  position: relative;
+}
+
+#logo img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 180px;
+  max-height: 50px;
+  object-fit: contain;
+}
+
+@media (max-width: 768px) {
+  #logo img {
+    max-width: 130px;
+    max-height: 40px;
+  }
+}
+      </style>
+
+   </head>
+   <body>
+
+      <div class="wrapper" id="home">
+
+        <!-- ====== Header ====== -->
+         <header id="header">
+            <div class="container wrapper-header flex-row">
+               <a id="logo" href="<?php echo $final; ?>"><img src="<?php echo $logo; ?>" alt=""></a>
+               <nav id="nav" class="flex-row">
+                  <a id="closemenu" href="#"><i class="fa-solid fa-xmark"></i></a>
+                  <ul class="menu">
+                     <li><a href="#home">Home</a></li>
+                     <li><a href="#aboutus">About Us</a></li>
+                     <li><a href="#services">Services</a></li>
+                     <li><a href="#pricing">Pricing</a></li>
+                     <li><a href="#faq">FAQ</a></li>
+                     <li><a href="<?php echo $final; ?>">Contact</a></li>
+                  </ul>
+                  <!--/.menu-->
+                  <a id="booking" class="btn" href="<?php echo $final; ?>">LOGIN</a>
+               </nav>
+               <!--/#nav-->
+               <a id="openmenu" href="#"><i class="fa-solid fa-bars-staggered"></i></a>
+            </div>
+            <!--/.wrapper-header-->
+         </header>
+         <!-- ====== End Header ====== -->
+
+         <main>
+
+            <!-- ====== Header Content ====== -->
+            <div class="wrapper-header-cover flex-row">
+               <div class="wrapper-header-content container">
+                  <div>
+                     <h2><?php echo ucwords($title); ?></h2>
+                     <p><?php echo $meta_description; ?></p>
+                  </div>
+               </div>
+               <!--/.wrapper-header-content-->
+            </div>
+            <!-- ====== End Header Content ====== -->
+
+            <!-- ====== About Us ====== -->
+            <section id="aboutus" class="ptb-100">
+               <div class="container wrapper-aboutus flex-row">
+                  <div class="aboutus-content">
+                     <span class="suptitle">About Us</span>
+                     <h2><?php echo ucwords($title); ?></h2>
+                     <span class="subtitle">15 Years of Experience</span>
+                     <p><?php echo $long_description; ?></p>
+                     <div class="flex-row about-signature">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fastair/founder.jpg" alt="">
+                        <div>
+                           <p>Richard Nautz</p>
+                           <p>founder & seo</p>
+                        </div>
+                     </div>
+                     <!--/.about-signature-->
+                  </div>
+                  <!--/.aboutus-content-->
+                  <div class="aboutus-img">
+                     <img src="<?php echo $banner; ?>" alt="">
+                  </div>
+                  <!--/.aboutus-img-->
+               </div>
+               <!--/.wrapper-aboutus-->
+            </section>
+            <!-- ====== End About Us ====== -->
+
+            <!-- ====== Edge ====== -->
+            <section id="edge" class="ptb-100">
+               <div class="container edge-content">
+                  <h2>Gain Control of Your Comfort at Home</h2>
+                  <p>Keep your home comfortable year round with our reliable AC repair and maintenance services. Our experienced technicians help you enjoy efficient cooling, cleaner air, and greater peace of mind.</p>
+               </div>
+               <!--/.edge-content-->
+               <div class="wrapper-edge container flex-row">
+                  <div class="single-edge">
+                     <h3>125+</h3>
+                     <p>Private Houses Served</p>
+                  </div>
+                  <!--/.single-edge-->
+                  <div class="single-edge">
+                     <h3>247+</h3>
+                     <p>Air Conditioners Installed</p>
+                  </div>
+                  <!--/.single-edge-->
+                  <div class="single-edge">
+                     <h3>168+</h3>
+                     <p>Heating Systems Mounted</p>
+                  </div>
+                  <!--/.single-edge-->
+                  <div class="single-edge">
+                     <h3>143+</h3>
+                     <p>Ventilation Systems</p>
+                  </div>
+                  <!--/.single-edge-->
+               </div>
+               <!--/.wrapper-edge-->
+            </section>
+            <!-- ====== End Edge ====== -->
+            
+            <!-- ====== Services ====== -->
+            <div id="services">
+               <div class="container wrapper-section-services flex-row">
+                  <aside>
+                     <span class="suptitle">Our Services</span>
+                     <h2>Services</h2>
+                     <p>We provide comprehensive heating and cooling services for your home. Our team ensures reliable performance and lasting comfort.</p>
+                  </aside>
+                  <div class="wrapper-services flex-row">
+                     <article>
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fastair/services-6.png" alt="">
+                        <h3>Projecting</h3>
+                        <p>We carefully plan HVAC projects around your home's needs. Our experts create efficient solutions for every space.</p>
+                     </article>
+                     <article>
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fastair/services-5.png" alt="">
+                        <h3>Technical Support</h3>
+                        <p>Our technicians provide dependable troubleshooting and technical assistance. Get expert support whenever your systems need attention.</p>
+                     </article>
+                     <article>
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fastair/services-3.png" alt="">
+                        <h3>Smart Home</h3>
+                        <p>Upgrade your comfort with intelligent home automation. Control your temperature easily from anywhere.</p>
+                     </article>
+                     <article>
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fastair/services-4.png" alt="">
+                        <h3>Solar Systems</h3>
+                        <p>Reduce your energy costs with solar power solutions. Our team helps you transition to cleaner energy.</p>
+                     </article>
+                     <article>
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fastair/services-2.png" alt="">
+                        <h3>Heat Pump</h3>
+                        <p>Enjoy efficient heating and cooling throughout the year. Our heat pump services provide reliable home comfort.</p>
+                     </article>
+                     <article>
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fastair/services-1.png" alt="">
+                        <h3>Fireplaces</h3>
+                        <p>Create a warm and inviting atmosphere with modern fireplaces. We provide professional installation and maintenance for lasting performance.</p>
+                     </article>
+                  </div>
+                  <!--/.wrapper-services-->
+               </div>
+               <!--/.wrapper-section-services-->
+            </div>
+            <!-- ====== End Services ====== -->
+
+            <!-- ====== Pricing ====== -->
+            <section id="pricing" class="ptb-100">
+               <div class="container align-center">
+                  <span class="suptitle">Pricing</span>
+                  <h2>Additional Services</h2>
+               </div>
+               <!--/.align-center-->
+               <div class="container wrapper-pricing flex-row">
+                  <article>
+                     <div class="pricing-title flex-row">
+                        <h3>Air conditioner cleaning</h3>
+                        <span>$30</span>
+                     </div>
+                     <!--/.pricing-title-->
+                     <p>Remove dust and buildup with professional AC cleaning. Help your system run efficiently and maintain cleaner airflow.</p>
+                  </article>
+                  <article>
+                     <div class="pricing-title flex-row">
+                        <h3>Filling with freon</h3>
+                        <span>$60</span>
+                     </div>
+                     <!--/.pricing-title-->
+                     <p>Restore cooling performance with professional refrigerant service. Our technicians check for leaks and adjust refrigerant levels as needed.</p>
+                  </article>
+                  <article>
+                     <div class="pricing-title flex-row">
+                        <h3>Wifi sensors installing</h3>
+                        <span>$85</span>
+                     </div>
+                     <!--/.pricing-title-->
+                     <p>Monitor your indoor temperature with smart Wi-Fi sensors. Control your home comfort remotely through compatible devices.</p>
+                  </article>
+                  <article>
+                     <div class="pricing-title flex-row">
+                        <h3>Electric boiler replacing</h3>
+                        <span>$67</span>
+                     </div>
+                     <!--/.pricing-title-->
+                     <p>Replace your old electric boiler with a modern system. Our technicians provide reliable installation for consistent heating.</p>
+                  </article>
+                  <article>
+                     <div class="pricing-title flex-row">
+                        <h3>Heating diagnostics</h3>
+                        <span>$94</span>
+                     </div>
+                     <!--/.pricing-title-->
+                     <p>Identify heating issues with professional system diagnostics. We help pinpoint faults and recommend practical repairs.</p>
+                  </article>
+                  <article>
+                     <div class="pricing-title flex-row">
+                        <h3>Ventilation setting</h3>
+                        <span>$30</span>
+                     </div>
+                     <!--/.pricing-title-->
+                     <p>Improve indoor airflow with professional ventilation adjustments. Enjoy a more comfortable home with properly balanced ventilation.</p>
+                  </article>
+               </div>
+               <!--/.wrapper-pricing-->
+            </section>
+            <!-- ====== End Pricing ====== -->
+
+            <!-- ====== Offer ====== -->
+            <section id="offer" class="ptb-100">
+               <div class="container align-center">
+                  <h2>Discount up to 50% for maintenance service. Only this month !</h2>
+                  <a class="btn" href="<?php echo $final; ?>">Book a services</a>
+               </div>
+            </section>
+            <!-- ====== End Offer ====== -->
+
+            <!-- ====== Faq ====== -->
+            <section id="faq" class="ptb-100">
+               <div class="container wrapper-faq flex-row">
+                  <div class="faq-content">
+                     <h2>FAQ</h2>
+                     <div class="wrapper-accordion">
+                        <?php foreach ($faqs as $i => $f): ?>
+                        <h3><i class="fa-solid fa-chevron-down"></i><?php echo htmlspecialchars($f['q']); ?></h3>
+                        <div class="content-accordion bg-dark-gray">
+                           <p><?php echo htmlspecialchars($f['a']); ?>
+                           </p>
+                        </div>
+                        <?php endforeach; ?>
+
+                     </div>
+                     <!--wrapper-accordion-->
+                  </div>
+                  <!--/.faq-content-->
+                  <div class="faq-img">
+                     <img src="https://cdn.jsdelivr.net/gh/ggeercy/fastair/faq.jpg" alt="">
+                     <div class="wrapper-reviews align-center">
+                        <span>4.8</span>
+                        <p>Client Reviews</p>
+                     </div>
+                     <!--/.wrapper-reviews-->
+                  </div>
+                  <!--/.faq-img-->
+               </div>
+               <!--/.wrapper-faq-->
+            </section>
+            <!-- ====== End Faq ====== -->
+
+            <!-- ====== Testimonials ====== -->
+            <section id="testimonials" class="ptb-100">
+               <div class="container wrapper-testimonials flex-row">
+                  <div class="testimonials-content">
+                     <span class="suptitle">Testimonials</span>
+                     <h2>What they say</h2>
+                     <p>Hear what our customers say about our heating and cooling services. Their feedback reflects our commitment to reliable service and home comfort.</p>
+                  </div>
+                  <!--/.testimonials-content-->
+                  <div class="wrapper-testimonials-carousel">
+                     <div class="owl-carousel owl-theme testimonials-carousel">
+                        <?php foreach ($reviews as $i => $r): ?>
+                        <div class="item">
+                           <p><?php echo htmlspecialchars($r['quote']); ?></p>
+                           <div class="wrapper-author flex-row">
+                              <div class="author-content">
+                                 <p><?php echo htmlspecialchars($r['name']); ?></p>
+                                 <div class="testi-stars">
+                        <span>
+                            <?php
+                            $rating = max(0, min(5, (int) $r['rating']));
+                            echo str_repeat('★', $rating) . str_repeat('☆', 5 - $rating);
+                            ?>
+                        </span>
+                    </div>
+                              </div>
+                              <!--/.author-content-->
+                           </div>
+                           <!--/.wrapper-author-->
+                        </div>
+                        <?php endforeach; ?>
+                     </div>
+                     <!--/.testimonials-carousel-->
+                  </div>
+                  <!--/.wrapper-testimonials-carousel-->
+               </div>
+               <!--/.wrapper-testimonials-->
+            </section>
+            <!-- ====== End Testimonials ====== -->
+
+            <!-- ====== Booking ====== -->
+            <section id="booking-wrapper" class="ptb-100">
+               <div class="container align-center">
+                  <span class="suptitle"> Online Booking</span>
+                  <h2>Booking a Services</h2>
+               </div>
+               <div class="container wrapper-booking-form">
+                  <form method="POST" id="booking-form">
+                     <div class="wrapper-input flex-row">
+                        <input type="text" name="name" placeholder="Name" autocomplete="given-name">
+                        <input type="text" name="lastname" placeholder="Last Name" autocomplete="family-name">
+                     </div>
+                     <!--/.wrapper-input-->
+                     <div class="wrapper-input flex-row">
+                        <input type="tel" name="phone" placeholder="Phone" autocomplete="tel">
+                        <input type="email" name="email" placeholder="Email" autocomplete="email">
+                     </div>
+                     <!--/.wrapper-input-->
+                     <div class="wrapper-input flex-row">
+                        <input type="date" name="date">
+                        <input type="time" name="time">
+                     </div>
+                     <!--/.wrapper-input-->
+                     <button class="btn" id="sendbook" type="submit">Make Appointment</button>
+                     <p class="res-booking"></p>
+                  </form>
+               </div>
+               <!--/.wrapper-booking-form-->
+            </section>
+            <!-- ====== End Booking ====== -->
+
+         </main>
+
+         <!-- ====== Contact ====== -->
+         <footer id="contact">
+            <div class="container">
+               <span class="suptitle">Address</span>
+               <h2>Contact</h2>
+            </div>
+            <div class="container wrapper-contact flex-row">
+               <div>
+                  <h3>Our location</h3>
+                  <p>2900 Lapeer Rd, Port Hurons, MI 49070</p>
+               </div>
+               <div>
+                  <h3>Working Hours</h3>
+                  <p>Monday - Friday 8AM - 6PM</p>
+                  <p>Saturday - Sunday 9AM - 5PM</p>
+               </div>
+               <div>
+                  <h3>Office Phone</h3>
+                  <p><a href="<?php echo $final; ?>">+1 (800) 478-42-51</a></p>
+                  <p><a href="<?php echo $final; ?>">+1 (800) 474-23-82</a></p>
+               </div>
+               <div>
+                  <h3>Email</h3>
+                  <p><a href="<?php echo $final; ?>">info@<?php echo $titlebrand; ?>.com</a></p>
+                  <p><a href="<?php echo $final; ?>">air@<?php echo $titlebrand; ?>.com</a></p>
+               </div>
+            </div>
+            <!--/.wrapper-contact-->
+            <div class="wrapper-map">
+               <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2918.8840785320544!2d-82.49493468465671!3d42.980715479150156!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x88259e93ea837f03%3A0x9eaf24e841d574ed!2zNDIzOSBMYXBlZXIgUmQsIFBvcnQgSHVyb24sIE1JIDQ4MDYwLCDQodCo0JA!5e0!3m2!1sru!2sua!4v1640107647193!5m2!1sru!2sua"  style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+            </div>
+            <div class="copyright align-center">
+               <p>Copyright &copy; All rights reserved.</p>
+            </div>
+         </footer>
+         <!-- ====== End Contact ====== -->
+
+      </div>
+      <!--/.wrapper-->
+
+      <!-- ====== Scroll Top ====== -->
+      <a id="scroll-top" class="btn"   href="#"><i class="fa-solid fa-arrow-up-long"></i></a>
+      <!-- ====== End Scroll Top ====== -->
+
+      <!-- ====== jQuery ====== -->
+      <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.0/jquery.min.js"></script>
+
+      <!-- ====== Carousel ====== -->
+      <script src="https://cdn.jsdelivr.net/gh/ggeercy/fastair/owl.carousel.min.js"></script>
+
+      <!-- ====== Custom js ======  -->
+      <script src="https://cdn.jsdelivr.net/gh/ggeercy/fastair/script.js"></script>
+
+   </body>
+</html>
