@@ -1,0 +1,315 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+    <style amp-boilerplate>
+      body {
+        -webkit-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -moz-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        -ms-animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+        animation: -amp-start 8s steps(1, end) 0s 1 normal both;
+      }
+      @-webkit-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-moz-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-ms-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @-o-keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+      @keyframes -amp-start {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
+    <noscript
+      ><style amp-boilerplate>
+        body {
+          -webkit-animation: none;
+          -moz-animation: none;
+          -ms-animation: none;
+          animation: none;
+        }
+      </style></noscript
+    >
+    <script async src="https://cdn.ampproject.org/v0.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+    <style amp-custom>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #e9e7e8;
+        font-family: 'Space Grotesk', Arial, sans-serif;
+        color: #23242f;
+      }
+      .wrap {
+        max-width: 400px;
+        margin: 0 auto;
+        background: #ebe9ea;
+      }
+      .head {
+        background: #272835;
+        padding: 22px 24px 14px;
+        border-radius: 6px 6px 0 0;
+      }
+      .logo {
+        color: #fff;
+        font-weight: 700;
+        font-size: 13px;
+        line-height: 1.05;
+        letter-spacing: 3px;
+        margin-left: 38px;
+      }
+      .logo span {
+        color: #888;
+        display: block;
+      }
+      .nav {
+        background: #f4f000;
+        text-align: center;
+        padding: 7px 0;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+      }
+      .nav a {
+        color: #111;
+        text-decoration: none;
+        margin: 0 6px;
+      }
+      .intro {
+        text-align: center;
+        padding: 36px 20px 0;
+      }
+      .intro h1 {
+        font-size: 15px;
+        font-weight: 500;
+        letter-spacing: 1.2px;
+        margin: 0 0 8px;
+        text-transform: uppercase;
+      }
+      .intro p {
+        font-size: 12px;
+        letter-spacing: 1px;
+        line-height: 1.5;
+        margin: 0;
+        text-transform: uppercase;
+      }
+      .art {
+        text-align: center;
+        margin: 30px 0 0;
+      }
+      .flash {
+        background: #272835;
+        color: #fff;
+        text-align: center;
+        padding: 26px 18px 24px;
+        margin: 0 22px;
+      }
+      .flash h2 {
+        color: #f4f000;
+        font-size: 12px;
+        letter-spacing: 1px;
+        margin: 0 0 14px;
+        text-transform: uppercase;
+      }
+      .flash .s {
+        color: #f4f000;
+        font-size: 12px;
+        margin: 0 0 12px;
+      }
+      .flash p {
+        font-size: 12px;
+        line-height: 1.7;
+        margin: 0 0 22px;
+        padding: 0 12px;
+      }
+      .pill {
+        display: inline-block;
+        background: #f4f000;
+        color: #111;
+        font-weight: 700;
+        font-size: 12px;
+        text-decoration: none;
+        padding: 10px 24px;
+        border-radius: 20px;
+      }
+      .prods {
+        background: #fff;
+        margin: 0 22px;
+        padding: 32px 22px 26px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        margin-bottom: 46px;
+      }
+      .row:last-child {
+        margin-bottom: 0;
+      }
+      .row .tx {
+        flex: 1;
+      }
+      .row .im {
+        flex: 1;
+      }
+      .row h3 {
+        color: #1c3fd8;
+        font-size: 12px;
+        font-weight: 700;
+        margin: 0 0 8px;
+        text-align: right;
+      }
+      .row.r h3 {
+        text-align: left;
+      }
+      .row p {
+        font-size: 12px;
+        line-height: 1.6;
+        color: #555;
+        margin: 0 0 12px;
+        text-align: right;
+      }
+      .row.r p {
+        text-align: left;
+      }
+      .price {
+        color: #1c3fd8;
+        font-size: 12px;
+        font-weight: 700;
+        margin: 0 0 8px;
+      }
+      .oval {
+        display: inline-block;
+        border: 1px solid #1c3fd8;
+        color: #1c3fd8;
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 7px 24px;
+        border-radius: 14px;
+        text-transform: uppercase;
+      }
+      .row .tx.a {
+        text-align: right;
+      }
+      .circle {
+        background: #14141c;
+        border: 6px solid #f4e600;
+        border-radius: 50%;
+        padding: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="head">
+        <div class="brand"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+      </div>
+      <div class="nav"><a href="<?php echo $final; ?>">New Arrivals</a>|<a href="<?php echo $final; ?>">Sale</a>|<a href="<?php echo $final; ?>">Gadgets</a>|<a href="<?php echo $final; ?>">Accessories</a></div>
+      <div class="intro">
+        <h3><?php echo ucwords($title); ?></h3>
+        <p><?php echo $meta_description; ?></p>
+        <a class="pill" href="<?php echo $final; ?>">DAFTAR</a>
+        <a class="pill" href="<?php echo $final; ?>">LOGIN</a>
+      </div>
+      <div class="art"><amp-img src="<?php echo $banner; ?>" width="300" height="220" layout="responsive" alt="April Fools' Day laptop with parcels"></amp-img></div>
+      <div class="flash">
+        <h2>24 Hours Flash Sale</h2>
+        <div class="s">Buy now before it's too late!</div>
+        <p>Fool's day is on the stage day of the year. We're fooling around on everything from gadgets to computers! Hurry up!</p>
+        <a class="pill" href="<?php echo $final; ?>">Find our newest fools</a>
+      </div>
+      <div class="prods">
+        <div class="row">
+          <div class="tx a">
+            <h3>25% off<br />Wearable monitor</h3>
+            <p><?php echo $meta_description; ?></p>
+            <a class="oval" href="<?php echo $final; ?>">Shop now</a>
+          </div>
+          <div class="im"><amp-img src="<?php echo $banner; ?>" width="160" height="100" layout="responsive" alt="Monitor"></amp-img></div>
+        </div>
+        <div class="row r">
+          <div class="im">
+            <div class="circle"><amp-img src="<?php echo $banner; ?>" width="100" height="100" layout="responsive" alt="Bluetooth earphones"></amp-img></div>
+          </div>
+          <div class="tx">
+            <h3>Bluetooth earphones</h3>
+            <p><?php echo $meta_description; ?></p>
+            <div class="price">$29.99</div>
+            <a class="oval" href="<?php echo $final; ?>">Shop now</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

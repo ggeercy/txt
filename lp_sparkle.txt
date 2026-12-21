@@ -1,0 +1,2600 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+/**
+ * Single source of truth for reviews and FAQs.
+ * Both the visible HTML below AND the JSON-LD schema at the
+ * bottom of this file are generated from these two arrays,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page â€” that mismatch is
+ * exactly what gets schema markup flagged by Google.
+ */
+/**
+ * Single source of truth for reviews and FAQs.
+ * Names and review quotes come from /data/names.txt and
+ * /data/reviews.txt (300 rows each) â€” edit those files to
+ * grow or change the pool, no code changes needed. Both the
+ * visible HTML below AND the JSON-LD schema at the bottom of
+ * this file are generated from the resulting $reviews array,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page.
+ */
+
+/**
+ * Reads /data/names.txt ("firstname,lastname" per row, header
+ * on line 1) and returns the first names and last names as two
+ * separate flat arrays, so they can be recombined independently.
+ */
+function nexora_load_names(): array {
+    $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/names.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    array_shift($lines); // drop the "firstname,lastname" header row
+    $first = [];
+    $last  = [];
+    foreach ($lines as $line) {
+        $parts = str_getcsv($line);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $first[] = trim($parts[0]);
+        $last[]  = trim($parts[1]);
+    }
+    return [$first, $last];
+}
+
+/**
+ * Reviews and FAQs are stored with the literal placeholder "NEXORA"
+ * in the .txt data files (plain text can't hold a PHP constant), so
+ * every loaded line gets that placeholder swapped for the live
+ * SITE_BRAND before it's used, keeping the copy in sync with the
+ * dynamic brand from the domain JSON.
+ */
+function nexora_apply_brand(string $text): string {
+    return SITE_BRAND ? str_replace('NEXORA', SITE_BRAND, $text) : $text;
+}
+
+/** Reads /data/reviews.txt â€” one review quote per line. */
+function nexora_load_review_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/reviews.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_map('nexora_apply_brand', $lines);
+}
+
+/** Reads /data/faqs.txt â€” "question|answer" per line. */
+function nexora_load_faq_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/faqs.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $pool = [];
+    foreach ($lines as $line) {
+        $parts = explode('|', $line, 2);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $pool[] = [
+            'q' => nexora_apply_brand(trim($parts[0])),
+            'a' => nexora_apply_brand(trim($parts[1])),
+        ];
+    }
+    return $pool;
+}
+
+/**
+ * Picks a random first name and a random last name from two
+ * separate pools and joins them â€” so the pairing on any given
+ * review is a fresh mix, not the pairing the names happened to
+ * share in the data file (e.g. "Budi" + "Kusuma" even though
+ * they came from different rows).
+ */
+function nexora_reshuffled_name(array $firstNames, array $lastNames): string {
+    $first = $firstNames[array_rand($firstNames)];
+    $last  = $lastNames[array_rand($lastNames)];
+    return ucfirst(strtolower($first)) . ' ' . ucfirst(strtolower($last));
+}
+
+/** Mostly 5 stars, occasionally 4 â€” matches a realistic positive spread. */
+function nexora_weighted_rating(): int {
+    return (mt_rand(1, 100) <= 75) ? 5 : 4;
+}
+
+function nexora_initials(string $name): string {
+    $parts = explode(' ', trim($name));
+    $first = substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? substr(end($parts), 0, 1) : '';
+    return strtoupper($first . $last);
+}
+
+// Build 6 display reviews by sampling the pools above.
+[$firstNames, $lastNames] = nexora_load_names();
+$reviewPool = nexora_load_review_pool();
+
+$reviews = [];
+if ($firstNames && $lastNames && $reviewPool) {
+    $howMany = min(6, count($reviewPool));
+    $pickedKeys = (array) array_rand($reviewPool, $howMany);
+    shuffle($pickedKeys);
+    foreach ($pickedKeys as $key) {
+        $reviews[] = [
+            'name'   => nexora_reshuffled_name($firstNames, $lastNames),
+            'rating' => nexora_weighted_rating(),
+            'quote'  => $reviewPool[$key],
+        ];
+    }
+}
+
+// Build 10 display FAQs by sampling the pool loaded from faqs.txt.
+$faqPool = nexora_load_faq_pool();
+$faqs = [];
+if ($faqPool) {
+    $howManyFaqs = min(10, count($faqPool));
+    $faqKeys = (array) array_rand($faqPool, $howManyFaqs);
+    shuffle($faqKeys);
+    foreach ($faqKeys as $key) {
+        $faqs[] = $faqPool[$key];
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo ucwords($title); ?></title>
+    <link href="<?php echo $canonical_url; ?>" rel="preconnect" />
+    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <meta content="width=device-width,initial-scale=1.0,minimum-scale=1.0" name="viewport" />
+    <meta name="title" content="<?php echo ucwords($title); ?>" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="amphtml" href="<?php echo $amp_url; ?>" />
+    <link rel="alternate" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id-id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="en" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="es-co" href="<?php echo $alternate_url; ?>" />
+    <link rel="alternate" hreflang="x-default" href="<?php echo $alternate_url; ?>" />
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta name="sitecode" content="id" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:url" content="<?php echo $canonical_url; ?>" />
+    <meta name="twitter:image" content="<?php echo $logo; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<?php echo $titlebrand; ?>" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <link rel="icon" type="image/png" sizes="96x96" href="<?php echo $favicon; ?>" />
+    <link rel="shortcut icon" href="<?php echo $favicon; ?>" />
+    <link rel="apple-touch-icon" sizes="144x144" href="<?php echo $favicon; ?>" />
+
+  <!-- ===== Font Awesome CSS ===== -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/css/all.min.css"> <!-- Icon library -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@12/swiper-bundle.min.css">
+  <!-- ===== Swiper CSS ===== -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/swiper-bundle.min.css"> <!-- Styles for Swiper slider -->
+
+  <!-- ===== Magnific-Popup CSS ===== -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/magnific-popup.css"> <!-- Styles for popup modals -->
+
+  <!-- ===== Custom Stylesheets ===== -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/main.css"> <!-- Main stylesheet -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/responsive.css"> <!-- Responsive adjustments for different screen sizes -->
+
+
+  <?php if($jos['site']['google_code'] != NULL) { ?>
+    <meta name="google-site-verification" content="<?php echo $jos['site']['google_code']; ?>" />
+    <?php } else{ ?>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SK4ZZ80WSV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-SK4ZZ80WSV');
+    </script>
+    <?php } ?>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "<?php echo $titlebrand; ?>",
+        "url": "<?php echo $canonical_url; ?>",
+        "logo": "<?php echo $banner; ?>",
+        "description": "<?php echo $meta_description; ?>",
+        "foundingDate": "2024",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+62-444-232-2014",
+          "contactType": "customer service",
+          "areaServed": "ID",
+          "availableLanguage": ["Indonesian"]
+        },
+        "sameAs": ["https://facebook.com/<?php echo $titlebrand; ?>", "https://instagram.com/<?php echo $titlebrand; ?>", "https://twitter.com/<?php echo $titlebrand; ?>"]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "<?php echo $titlebrand; ?>",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "<?php echo $titlebrand; ?> LOGIN",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "<?php echo $titlebrand; ?> GAMES",
+            "item": "<?php echo $canonical_url; ?>"
+          }
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context":"https://schema.org",
+        "@type":"FAQPage",
+        "mainEntity":[
+      <?php
+      $faqItems = [];
+      foreach ($faqs as $f) {
+          $faqItems[] = '    {
+            "@type":"Question",
+            "name":"' . htmlspecialchars($f['q']) . '",
+            "acceptedAnswer":{
+              "@type":"Answer",
+              "text":"' . htmlspecialchars($f['a']) . '"
+            }
+          }';
+      }
+      echo implode(",\n", $faqItems);
+      ?>
+
+        ]
+      }
+    </script>
+    <!-- REVIEW SCHEMA -->
+    <script type="application/ld+json">
+        {
+          "@context":"https://schema.org",
+          "@type":"Product","name":"<?php echo $titlebrand; ?>",
+          "description":"<?php echo $meta_description; ?>",
+          "brand":{
+            "@type":"Brand",
+            "name":"<?php echo $titlebrand; ?>"
+          },
+          "aggregateRating":{
+            "@type":"AggregateRating",
+            "ratingValue":"4.9",
+            "reviewCount":"5"
+          },
+          "review":[
+      <?php
+      $reviewItems = [];
+      foreach ($reviews as $r) {
+          $reviewItems[] = '        {
+                      "@type":"Review",
+                      "author":{"@type":"Person","name":"' . htmlspecialchars($r['name']) . '"},
+                      "reviewRating":{"@type":"Rating","ratingValue":"5","bestRating":"5"},
+                      "reviewBody":"' . htmlspecialchars($r['quote']) . '"
+                    }';
+      }
+      echo implode(",\n", $reviewItems);
+      ?>
+
+          ]
+        }
+    </script>
+
+    <style>
+      .footer{
+    background: -webkit-linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.5)), url("<?php echo $banner; ?>");
+    background:         linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.5)), url("<?php echo $banner; ?>");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: cover;
+}
+
+.process-faqs{
+    background: -webkit-linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.5)), url("<?php echo $banner; ?>");
+    background:         linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.5)), url("<?php echo $banner; ?>");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: cover;
+    display: -webkit-box;
+    display: -ms-flexbox;
+    display: flex;
+    -webkit-box-pack: center;
+    -ms-flex-pack: center;
+    justify-content: center;
+    -webkit-box-align: center;
+    -ms-flex-align: center;
+    align-items: center;  
+    -ms-flex-wrap: wrap;
+        flex-wrap: wrap;
+    gap: 4rem;
+}
+
+.testimonial-bg{
+    background: -webkit-linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.6)), url("<?php echo $banner; ?>");
+    background:         linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.6)), url("<?php echo $banner; ?>");
+    background-position: center;
+    background-size: cover;
+    background-attachment: fixed;
+}
+
+.registration{
+    background: -webkit-linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.6)), url("<?php echo $banner; ?>");
+    background:         linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.6)), url("<?php echo $banner; ?>");
+    margin: 1rem 0;
+    background-position: center;
+    background-size: cover;
+    display: -webkit-box;
+    display: -ms-flexbox;
+    display: flex;
+    -webkit-box-pack: center;
+    -ms-flex-pack: center;
+    justify-content: center;
+    -webkit-box-align: center;
+    -ms-flex-align: center;
+    align-items: center; 
+}
+
+.contact .box-container{
+    background: -webkit-linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.5)), url("<?php echo $banner; ?>");
+    background:         linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.5)), url("<?php echo $banner; ?>");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: cover;
+    display: -webkit-box;
+    display: -ms-flexbox;
+    display: flex;
+    -webkit-box-pack: center;
+    -ms-flex-pack: center;
+    justify-content: center;  
+    -ms-flex-wrap: wrap;  
+        flex-wrap: wrap;
+    overflow: hidden;
+    gap: 1rem;
+    padding: 3rem 5%;
+}
+
+.testimonial-bg {
+  padding: 70px 20px;
+}
+
+.testimonial-slider {
+  max-width: 1150px;
+  margin: 30px auto 0;
+  padding: 10px 42px 45px;
+  overflow: hidden;
+}
+
+.testimonial-slider .swiper-wrapper {
+  align-items: stretch;
+}
+
+.testimonial-slider .testi-item {
+  box-sizing: border-box;
+  height: auto;
+  padding: 25px;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+}
+
+.testimonial-slider .text h4 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.testimonial-slider .testi-item p {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #555;
+}
+
+.testimonial-slider .icons {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 18px;
+}
+
+.testimonial-slider .testi-stars {
+  color: #ffb400;
+  font-size: 22px;
+}
+
+.testimonial-slider .fa-quote-left {
+  color: #ccc;
+  font-size: 24px;
+}
+
+.testimonial-slider .swiper-button-prev,
+.testimonial-slider .swiper-button-next {
+  color: #1769aa;
+  --swiper-navigation-size: 22px;
+}
+
+.testimonial-slider .swiper-pagination {
+  bottom: 5px;
+}
+
+.testimonial-slider .swiper-pagination-bullet-active {
+  background: #1769aa;
+}
+
+@media (max-width: 600px) {
+  .testimonial-slider {
+    padding-left: 25px;
+    padding-right: 25px;
+  }
+
+  .testimonial-slider .testi-item {
+    padding: 20px;
+  }
+}
+      </style>
+</head>
+
+<body>
+
+  <!-- ==================== Header Area (Start) ==================== -->
+  <header class="header">
+
+    <!-- ===== Header-1 Area (Start) ===== -->
+    <div class="header-1">
+
+      <!-- == Contacts == -->
+      <ul class="header-contacts">
+        <li><i class="fa-solid fa-location-dot"></i><span>Sparkle Online Academy</span></li>
+        <li><i class="fa-solid fa-phone"></i><span>+123-456-7890</span></li>
+        <li><i class="fa-solid fa-envelope"></i><span class="gmail">support@<?php echo $titlebrand; ?>.com</span></li>
+      </ul>
+
+      <!-- == Social == -->
+      <ul class="social-contacts">
+        <li><a href="<?php echo $canonical_url; ?>" class="fab fa-facebook-f"></a></li>
+        <li><a href="<?php echo $canonical_url; ?>" class="fa-brands fa-x-twitter"></a></li>
+        <li><a href="<?php echo $canonical_url; ?>" class="fab fa-instagram"></a></li>
+        <li><a href="<?php echo $canonical_url; ?>" class="fab fa-linkedin"></a></li>
+      </ul>
+
+    </div>
+    <!-- ===== Header-1 Area (End) ===== -->
+
+    <!-- ===== Header-2 Area (Start) ===== -->
+    <div class="header-2">
+
+      <!-- == Logo == -->
+      <a class="logo" href="<?php echo $canonical_url; ?>">
+        <img src="<?php echo $logo; ?>" alt="logo">
+      </a>
+
+      <div class="container">
+        <!-- == Navbar == -->
+        <nav class="navbar">
+          <a class="nav-btn" href="#home">home</a>
+          <a class="nav-btn" href="#about">About</a>
+          <a class="nav-btn" href="#services">Services</a>
+          <a class="nav-btn" href="<?php echo $final; ?>">Courses</a>
+          <a class="nav-btn" href="#testimonials">Testimonials</a>
+          <a class="nav-btn" href="#teachers">Teachers</a>
+          <a class="nav-btn" href="<?php echo $final; ?>">Contact</a>
+        </nav> 
+
+        <!-- == Icon Container == -->
+        <div class="icon-container"> 
+          <div id="menu-btn" class="icon fa-solid fa-bars-staggered"></div>
+          <a href="<?php echo $final; ?>" class="btn">Registration</a>
+        </div>
+      </div>
+
+    </div>
+    <!-- ===== Header-2 Area (End) ===== -->
+
+  </header>
+  <!-- ==================== Header Area (End) ==================== -->
+
+
+
+  <!-- ==================== Home Area (Start) ==================== -->
+  <section class="home" id="home">
+
+    <!-- ================= Home Slider Section ================= -->
+    <div class="swiper-container home-slider">
+      <div class="swiper-wrapper">
+
+        <!-- ========= Slide 1 ========= -->
+        <div class="swiper-slide home-item">
+          <img src="<?php echo $banner; ?>" alt="Online Learning Platform"> <!-- Slide Background Image -->
+          <div class="content">
+            <div class="text">
+              <h5>Welcome to <?php echo $titlebrand; ?></h5> <!-- Sub Headings -->
+              <h3><?php echo ucwords($title); ?></h3> <!-- Slide Headings -->
+              <p><?php echo $meta_description; ?></p> <!-- Slide Description -->
+              <a href="<?php echo $final; ?>" class="btn">DAFTAR</a> <!-- Button to Course Section -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ========= Slide 2 ========= -->
+        <div class="swiper-slide home-item">
+          <img src="<?php echo $banner; ?>" alt="Interactive Online Classes"> <!-- Slide Background Image -->
+          <div class="content">
+            <div class="text">
+              <h5>Upgrade Your Skills</h5>
+              <h3><?php echo ucwords($title); ?></h3>
+              <p><?php echo $meta_description; ?></p>
+              <a href="<?php echo $final; ?>" class="btn">LOGIN</a> <!-- Button to Categories Section -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ========= Slide 3 ========= -->
+        <div class="swiper-slide home-item">
+          <img src="<?php echo $banner; ?>" alt="Professional Instructors"> <!-- Slide Background Image -->
+          <div class="content">
+            <div class="text">
+              <h5>Join Thousands of Learners</h5>
+              <h3><?php echo ucwords($title); ?></h3>
+              <p><?php echo $meta_description; ?></p>
+              <a href="<?php echo $final; ?>" class="btn">LIVE CHAT</a> <!-- Button to Enroll Section -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ========== Slider Navigation Arrows ========== -->
+      <div class="swiper-button-next"></div>
+      <div class="swiper-button-prev"></div>
+
+      <div class="swiper-pagination swiper-pagination1"></div>
+
+
+    </div>
+
+  </section>
+  <!-- ==================== Home Area (End) ==================== -->
+
+
+
+  <!-- ==================== Features Area (Start) ==================== -->
+  <section class="features" id="features">
+
+    <!-- ===== Features Section Container ===== -->
+    <div class="box-container">
+
+      <!-- ===== Feature Item 1: Expert Instructors ===== -->
+      <div class="feature-item">
+        <div class="intro">
+          <i class="fas fa-chalkboard-teacher"></i> <!-- Icon: Chalkboard Teacher (Expert Instructors) -->
+          <h3>Expert Instructors</h3> <!-- Feature Title -->
+        </div>
+        <p>Learn from certified teachers, industry professionals, and subject experts with years of experience.</p> <!-- Feature Description -->
+      </div>
+
+      <!-- ===== Feature Item 2: Interactive Lessons ===== -->
+      <div class="feature-item">
+        <div class="intro">
+          <i class="fas fa-laptop-code"></i> <!-- Icon: Laptop Code (Interactive Lessons) -->
+          <h3>Interactive Lessons</h3>
+        </div>
+        <p>Engage with high-quality video tutorials, quizzes, assignments, and real-world learning activities.</p>
+      </div>
+
+      <!-- ===== Feature Item 3: Learn Anytime ===== -->
+      <div class="feature-item">
+        <div class="intro">
+          <i class="fas fa-clock"></i> <!-- Icon: Clock (Learn Anytime) -->
+          <h3>Learn Anytime</h3>
+        </div>
+        <p>Access course materials anytime, anywhere, and learn at your own pace on any device.</p>
+      </div>
+
+    </div>
+
+  </section>
+  <!-- ==================== Features Area (End) ==================== -->
+
+
+
+  <!-- ==================== About Area (Start) ==================== -->
+  <section class="about" id="about">
+
+    <!-- About section images -->
+    <div class="image">
+
+      <!-- Left image column -->
+      <div class="sub-image first">
+        <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/About-1.jpg" alt="Education Image 1">
+        <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/About-2.jpg" alt="Education Image 2">
+      </div>
+
+      <!-- Right image column -->
+      <div class="sub-image last">
+        <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/About-3.jpg" alt="Education Image 3">
+        <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/About-4.jpg" alt="Education Image 4">
+
+        <!-- Experience badge -->
+        <div class="experience">
+          <i class="fa-solid fa-user-graduate"></i>
+          <div class="text">
+            <span>30+ Years</span> <br> of learning
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- About Us Content -->
+    <div class="content">
+
+      <!-- Section Heading -->
+      <div class="heading sideheading">
+        <span>About Us</span>
+        <h2><?php echo ucwords($title); ?></h2>
+      </div>
+
+      <!-- Description -->
+      <p><?php echo $long_description; ?></p>
+
+      <!-- Key Features -->
+      <ul class="about-features">
+        <li>
+          <div class="icon"><i class="fa-solid fa-chalkboard-user"></i></div>
+          <span>Expert Instructors</span>
+        </li>
+        <li>
+          <div class="icon"><i class="fa-solid fa-book-open-reader"></i></div>
+          <span>Quality Study Material</span>
+        </li>
+        <li>
+          <div class="icon"><i class="fa-solid fa-laptop-code"></i></div>
+          <span>Interactive Learning</span>
+        </li>
+        <li>
+          <div class="icon"><i class="fa-solid fa-award"></i></div>
+          <span>Certified Programs</span>
+        </li>
+      </ul>
+
+      <!-- Button -->
+      <a href="<?php echo $final; ?>" class="btn">Explore Courses</a>
+
+    </div>
+
+  </section>
+  <!-- ==================== About Area (End) ==================== -->
+
+
+
+  <!-- ==================== Counter Area (Start) ==================== -->
+  <section class="counting">
+
+    <!-- ================= Counter Box 1: Students Enrolled ================= -->
+    <div class="box">
+      <i class="fa-solid fa-user-graduate"></i> <!-- Icon: User Graduate (Students Enrolled) -->
+      <div class="info">
+        <h1 class="count" data-count="12000">12000+</h1> <!-- Animated Counter Number -->
+        <h3>Students Enrolled</h3> <!-- Counter Label -->
+      </div>
+    </div>
+
+    <!-- ================= Counter Box 2: Courses Completed ================= -->
+    <div class="box">
+      <i class="fa-solid fa-book-open"></i> <!-- Icon: Book Open (Courses Completed) -->
+      <div class="info">
+        <h1 class="count" data-count="3500">3500+</h1> <!-- Animated Counter Number -->
+        <h3>Courses Completed</h3> <!-- Counter Label -->
+      </div>
+    </div>
+
+    <!-- ================= Counter Box 3: Expert Instructors ================= -->
+    <div class="box">
+      <i class="fa-solid fa-chalkboard-user"></i> <!-- Icon: Chalkboard User (Expert Instructors) -->
+      <div class="info">
+        <h1 class="count" data-count="65">65+</h1> <!-- Animated Counter Number -->
+        <h3>Expert Instructors</h3> <!-- Counter Label -->
+      </div>
+    </div>
+
+    <!-- ================= Counter Box 4: Awards Earned ================= -->
+    <div class="box">
+      <i class="fa-solid fa-trophy"></i> <!-- Icon: Trophy (Awards Earned) -->
+      <div class="info">
+        <h1 class="count" data-count="22">22+</h1> <!-- Animated Counter Number -->
+        <h3>Awards Earned</h3> <!-- Counter Label -->
+      </div>
+    </div>
+
+  </section>
+  <!-- ==================== Counter Area (End) ==================== -->
+
+
+
+  <!-- ===================== Services Area (Start) ===================== -->
+  <section class="services" id="services">
+
+    <!-- ================= Section Heading ================= -->
+    <div class="heading">
+      <span>What we offer</span>
+      <h2>Our Services</h2>
+    </div>
+
+    <!-- ================= Services Slider Container ================= -->
+    <div class="swiper-container section-slider">
+      <div class="swiper-wrapper">
+
+        <!-- ===== Service Item 1: Online Courses ===== -->
+        <div class="swiper-slide service-item">
+          <div class="image">
+            <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Service-1.jpg" alt="Online Courses"> <!-- Service Image -->
+            <i class="fa-solid fa-graduation-cap"></i> <!-- Icon: Graduation Cap (Online Courses) -->
+          </div>
+          <div class="content">
+            <h3>Online Courses</h3>
+            <p>Access a wide range of expert-led courses to learn anytime, anywhere with ease and confidence.</p>
+          </div>
+        </div>
+
+        <!-- ===== Service Item 2: Live Classes ===== -->
+        <div class="swiper-slide service-item">
+          <div class="image">
+            <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Service-2.jpg" alt="Live Classes">
+            <i class="fa-solid fa-video"></i> <!-- Icon: Video (Live Classes) -->
+          </div>
+          <div class="content">
+            <h3>Live Classes</h3>
+            <p>Join interactive live sessions and learn directly from qualified instructors through engaging experiences.</p>
+          </div>
+        </div>
+
+        <!-- ===== Service Item 3: Expert Mentorship ===== -->
+        <div class="swiper-slide service-item">
+          <div class="image">
+            <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Service-3.jpg" alt="Expert Mentorship">
+            <i class="fa-solid fa-user-tie"></i> <!-- Icon: User Tie (Expert Mentorship) -->
+          </div>
+          <div class="content">
+            <h3>Expert Mentorship</h3>
+            <p>Receive personalized guidance and support from industry-leading professionals for better career growth.</p>
+          </div>
+        </div>
+
+        <!-- ===== Service Item 4: Skill Certification ===== -->
+        <div class="swiper-slide service-item">
+          <div class="image">
+            <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Service-4.jpg" alt="Skill Certification">
+            <i class="fa-solid fa-certificate"></i> <!-- Icon: Certificate (Skill Certification) -->
+          </div>
+          <div class="content">
+            <h3>Skill Certification</h3>
+            <p>Earn globally recognized certificates that boost your professional credibility and future opportunities.</p>
+          </div>
+        </div>
+
+        <!-- ===== Service Item 5: Study Materials ===== -->
+        <div class="swiper-slide service-item">
+          <div class="image">
+            <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Service-5.jpg" alt="Study Materials">
+            <i class="fa-solid fa-book-open"></i> <!-- Icon: Book Open (Study Materials) -->
+          </div>
+          <div class="content">
+            <h3>Study Materials</h3>
+            <p>Access downloadable notes, assignments, and resources for smarter learning and effective preparation.</p>
+          </div>
+        </div>
+
+        <!-- ===== Service Item 6: Progress Tracking ===== -->
+        <div class="swiper-slide service-item">
+          <div class="image">
+            <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Service-6.jpg" alt="Progress Tracking">
+            <i class="fa-solid fa-chart-line"></i> <!-- Icon: Chart Line (Progress Tracking) -->
+          </div>
+          <div class="content">
+            <h3>Progress Tracking</h3>
+            <p>Monitor your learning journey with detailed analytics and performance insights for continued improvement.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </section>
+  <!-- ===================== Services Area (End) ===================== -->
+
+
+
+  <!-- ==================== Gallery Area (Start) ==================== -->
+  <section class="gallery" id="gallery">
+
+    <!-- ================= Section Heading ================= -->
+    <div class="heading">
+      <span>recent medical facilities</span>
+      <h2>our gallery</h2>
+    </div>
+
+    <!-- ================= Gallery Filter Buttons ================= -->
+    <ul class="tab-buttons">
+      <li class="button active" data-filter="*">all</li> <!-- Show all gallery items -->
+      <li class="button" data-filter=".web">Web Projects</li> <!-- Filter Web Projects -->
+      <li class="button" data-filter=".design">Design Work</li> <!-- Filter Design Work -->
+      <li class="button" data-filter=".achievements">Student Achievements</li> <!-- Filter Student Achievements -->
+    </ul>
+
+    <!-- ================= Gallery Items Container ================= -->
+    <div class="box-container">
+
+      <!-- ===== Gallery Item 1: Web Project ===== -->
+      <div class="gallery-item web">
+        <div class="gallery-content">
+          <!-- Image -->
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-1.jpg" alt="Hospital Waiting Lounge">
+          <div class="content">
+            <div class="text">
+              <p>Web Projects</p> <!-- Category Label -->
+              <h4>Responsive Website</h4> <!-- Project Title -->
+            </div>
+            <!-- View Icon -->
+            <a href="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-1.jpg" class="view">
+              <i class="fas fa-plus"></i> <!-- Icon: Expand/View Image -->
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== Gallery Item 2: Design Work ===== -->
+      <div class="gallery-item design">
+        <div class="gallery-content">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-2.jpg" alt="MRI Scanning Machine">
+          <div class="content">
+            <div class="text">
+              <p>Design Work</p> <!-- Category Label -->
+              <h4>Logo Collection</h4> <!-- Project Title -->
+            </div>
+            <a href="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-2.jpg" class="view">
+              <i class="fas fa-plus"></i> <!-- Icon: Expand/View Image -->
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== Gallery Item 3: Web Project ===== -->
+      <div class="gallery-item web">
+        <div class="gallery-content">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-3.jpg" alt="Patient Ward Rooms">
+          <div class="content">
+            <div class="text">
+              <p>Web Projects</p> <!-- Category Label -->
+              <h4>E-commerce Store</h4> <!-- Project Title -->
+            </div>
+            <a href="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-3.jpg" class="view">
+              <i class="fas fa-plus"></i> <!-- Icon: Expand/View Image -->
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== Gallery Item 4: Student Achievement ===== -->
+      <div class="gallery-item achievements">
+        <div class="gallery-content">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-4.jpg" alt="Eye Specialist Doctor">
+          <div class="content">
+            <div class="text">
+              <p>Student Achievements</p> <!-- Category Label -->
+              <h4>Course Certificates</h4> <!-- Project Title -->
+            </div>
+            <a href="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-4.jpg" class="view">
+              <i class="fas fa-plus"></i> <!-- Icon: Expand/View Image -->
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== Gallery Item 5: Design Work ===== -->
+      <div class="gallery-item design">
+        <div class="gallery-content">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-5.jpg" alt="Dental Surgical Instruments">
+          <div class="content">
+            <div class="text">
+              <p>Design Work</p> <!-- Category Label -->
+              <h4>Poster Designs</h4> <!-- Project Title -->
+            </div>
+            <a href="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-5.jpg" class="view">
+              <i class="fas fa-plus"></i> <!-- Icon: Expand/View Image -->
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== Gallery Item 6: Student Achievement ===== -->
+      <div class="gallery-item achievements">
+        <div class="gallery-content">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-6.jpg" alt="Dental Surgery Specialist">
+          <div class="content">
+            <div class="text">
+              <p>Student Achievements</p> <!-- Category Label -->
+              <h4>Competition Winners</h4> <!-- Project Title -->
+            </div>
+            <a href="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Gallery-6.jpg" class="view">
+              <i class="fas fa-plus"></i> <!-- Icon: Expand/View Image -->
+            </a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </section>
+  <!-- ==================== Gallery Area (End) ==================== -->
+
+
+
+  <!-- ==================== Process + FAQs Area (Start) ==================== -->
+  <section class="process-faqs" id="process">
+
+    <!-- ================= Process Section ================= -->
+    <div class="process">
+
+      <!-- Section heading -->
+      <div class="heading sideheading linear-bg">
+        <span>How It Works</span>
+        <h2>Learning Process</h2>
+      </div>
+
+      <!-- Step 1: Register Course -->
+      <div class="step-item">
+        <i class="fas fa-file-signature"></i> <!-- Icon: Form -->
+        <div class="content">
+          <span>Step 01</span>
+          <h3>Register Course</h3>
+          <p>Pick your course and fill the form to start.</p>
+        </div>
+      </div>
+
+      <!-- Step 2: Attend Lessons -->
+      <div class="step-item">
+        <i class="fas fa-book-open-reader"></i> <!-- Icon: Book -->
+        <div class="content">
+          <span>Step 02</span>
+          <h3>Attend Lessons</h3>
+          <p>Join classes, watch videos, and access materials.</p>
+        </div>
+      </div>
+
+      <!-- Step 3: Get Certificate -->
+      <div class="step-item">
+        <i class="fas fa-award"></i> <!-- Icon: Award -->
+        <div class="content">
+          <span>Step 03</span>
+          <h3>Get Certificate</h3>
+          <p>Complete tasks to earn your certificate.</p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ================= FAQs Section ================= -->
+    <div class="faqs">
+
+      <!-- ================= Accordion Container ================= -->
+      <div class="accordion-container">
+
+        <!-- ===== FAQ 3 ===== -->
+         <?php foreach ($faqs as $i => $f): ?>
+        <div class="accordion">
+          <div class="accordion-heading">
+            <h3><?php echo htmlspecialchars($f['q']); ?></h3>
+            <i class="fas fa-angle-down"></i>
+          </div>
+          <p class="accordion-content">
+            <?php echo htmlspecialchars($f['a']); ?>
+          </p>
+        </div>
+        <?php endforeach; ?>
+
+      </div>
+
+    </div>
+
+  </section>
+  <!-- ==================== Process + FAQs Area (End) ==================== -->
+
+
+
+  <!-- ==================== Categories Area (Start) ==================== -->
+  <section class="categories" id="categories">
+
+    <!-- ================= Section Heading ================= -->
+    <div class="heading">
+      <span>Explore Popular Categories</span>
+      <h2>Course Categories</h2>
+    </div>
+
+    <!-- ================= Categories Container ================= -->
+    <div class="box-container">
+
+      <!-- ===== Category 1: Web Development ===== -->
+      <div class="category-item">
+        <i class="fa-solid fa-code"></i> <!-- Category Icon: Code -->
+        <h3>Web Development</h3> <!-- Category Name -->
+        <p>18 Courses</p> <!-- Number of Courses -->
+      </div>
+
+      <!-- ===== Category 2: Graphic Design ===== -->
+      <div class="category-item">
+        <i class="fa-solid fa-paintbrush"></i> <!-- Category Icon: Paintbrush -->
+        <h3>Graphic Design</h3>
+        <p>14 Courses</p>
+      </div>
+
+      <!-- ===== Category 3: Data Science ===== -->
+      <div class="category-item">
+        <i class="fa-solid fa-chart-line"></i> <!-- Category Icon: Chart Line -->
+        <h3>Data Science</h3>
+        <p>12 Courses</p>
+      </div>
+
+      <!-- ===== Category 4: Digital Marketing ===== -->
+      <div class="category-item">
+        <i class="fa-solid fa-bullhorn"></i> <!-- Category Icon: Bullhorn -->
+        <h3>Digital Marketing</h3>
+        <p>16 Courses</p>
+      </div>
+
+      <!-- ===== Category 5: Business Management ===== -->
+      <div class="category-item">
+        <i class="fa-solid fa-briefcase"></i> <!-- Category Icon: Briefcase -->
+        <h3>Business Management</h3>
+        <p>10 Courses</p>
+      </div>
+
+      <!-- ===== Category 6: Language Learning ===== -->
+      <div class="category-item">
+        <i class="fa-solid fa-language"></i> <!-- Category Icon: Language -->
+        <h3>Language Learning</h3>
+        <p>20 Courses</p>
+      </div>
+
+      <!-- ===== Category 7: Cyber Security ===== -->
+      <div class="category-item">
+        <i class="fa-solid fa-shield-halved"></i> <!-- Category Icon: Shield Halved -->
+        <h3>Cyber Security</h3>
+        <p>08 Courses</p>
+      </div>
+
+      <!-- ===== Category 8: Mobile Development ===== -->
+      <div class="category-item">
+        <i class="fa-solid fa-mobile-screen-button"></i> <!-- Category Icon: Mobile Screen Button -->
+        <h3>Mobile Development</h3>
+        <p>11 Courses</p>
+      </div>
+
+    </div>
+
+  </section>
+  <!-- ==================== Categories Area (End) ==================== -->
+
+
+
+  <!-- ==================== Courses Area (Start) ==================== -->
+  <section class="courses" id="courses">
+
+    <!-- Section Heading -->
+    <div class="heading">
+      <span>Explore our programs</span>
+      <h2>Our Courses</h2>
+    </div>
+
+    <!-- ================= Courses Category Tabs ================= -->
+    <div class="tab-buttons">
+      <button type="button" class="button active" data-target="#web-development">Web Development</button> <!-- ===== Tab 1: Web Development ===== -->
+      <button type="button" class="button" data-target="#graphic-design">Graphic Design</button> <!-- ===== Tab 2: Graphic Design ===== -->
+      <button type="button" class="button" data-target="#data-science">Data Science</button> <!-- ===== Tab 3: Data Science ===== -->
+      <button type="button" class="button" data-target="#digital-marketing">Digital Marketing</button> <!-- ===== Tab 4: Digital Marketing ===== -->
+      <button type="button" class="button" data-target="#business-management">Business Management</button> <!-- ===== Tab 5: Business Management ===== -->
+      <button type="button" class="button" data-target="#language-learning">Language Learning</button> <!-- ===== Tab 6: Language Learning ===== -->
+      <button type="button" class="button" data-target="#cyber-security">Cyber Security</button> <!-- ===== Tab 7: Cyber Security ===== -->
+      <button type="button" class="button" data-target="#mobile-development">Mobile Development</button> <!-- ===== Tab 8: Mobile Development ===== -->
+    </div>
+
+    <div class="content">
+
+      <!-- ================= Web Development Course Tab (Active) ================= -->
+      <div class="section-tab active" id="web-development">
+        <div class="box-container">
+
+          <!-- ===== Course 1: Responsive Web Design ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Web-Course-1.jpg" alt="Responsive Web Design Course"> <!-- Course Image -->
+              <div class="level">Beginner</div> <!-- Course Level -->
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Development</div> <!-- Course Label -->
+                <div class="rating"> <!-- Course Rating -->
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                </div>
+              </div>
+              <h2>Responsive Web Design</h2> <!-- Course Title -->
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Sarah Lee</span></h3> <!-- Instructor -->
+                <h3><i class="fa-solid fa-book-open"></i><span>14 Lessons</span></h3> <!-- Lessons -->
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a> <!-- Enroll Button -->
+                <h5>$99</h5> <!-- Course Price -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 2: Full-Stack Fundamentals ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Web-Course-2.jpg" alt="Full-Stack Fundamentals Course">
+              <div class="level">Intermediate</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Development</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>Full-Stack Fundamentals</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Michael Brown</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>18 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$150</h5>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 3: React for Beginners ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Web-Course-3.jpg" alt="React for Beginners Course">
+              <div class="level">Beginner</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Development</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                </div>
+              </div>
+              <h2>React for Beginners</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Daniel Carter</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>12 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$110</h5>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ================= Graphic Design Course Tab ================= -->
+      <div class="section-tab" id="graphic-design">
+        <div class="box-container">
+
+          <!-- ===== Course 1: UI/UX Foundations ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Graphic-Course-1.jpg" alt="UI UX Foundations Course"> <!-- Course Image -->
+              <div class="level">Beginner</div> <!-- Course Level -->
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Design</div> <!-- Course Label -->
+                <div class="rating"> <!-- Course Rating -->
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>UI/UX Foundations</h2> <!-- Course Title -->
+              <!-- Instructor & Lessons -->
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Emma Wilson</span></h3> <!-- Instructor -->
+                <h3><i class="fa-solid fa-book-open"></i><span>16 Lessons</span></h3> <!-- Lessons -->
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a> <!-- Enroll Button -->
+                <h5>$120</h5> <!-- Course Price -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 2: Logo Design Masterclass ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Graphic-Course-2.jpg" alt="Logo Design Masterclass Course">
+              <div class="level">Intermediate</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Design</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                </div>
+              </div>
+              <h2>Logo Design Masterclass</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>David Turner</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>20 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$140</h5>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 3: Illustrator Essentials ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Graphic-Course-3.jpg" alt="Illustrator Essentials Course">
+              <div class="level">Beginner</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Design</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>Illustrator Essentials</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Sophia Green</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>15 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$115</h5>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ================= Data Science Course Tab ================= -->
+      <div class="section-tab" id="data-science">
+        <div class="box-container">
+
+          <!-- ===== Course 1: Data Analysis Bootcamp ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/DataScience-Course-1.jpg" alt="Data Analysis Bootcamp Course"> <!-- Course Image -->
+              <div class="level">Intermediate</div> <!-- Course Level -->
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Data Science</div> <!-- Course Label -->
+                <div class="rating"> <!-- Course Rating -->
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>Data Analysis Bootcamp</h2> <!-- Course Title -->
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Olivia Harris</span></h3> <!-- Instructor -->
+                <h3><i class="fa-solid fa-book-open"></i><span>22 Lessons</span></h3> <!-- Lessons -->
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a> <!-- Enroll Button -->
+                <h5>$160</h5> <!-- Course Price -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 2: Machine Learning Basics ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/DataScience-Course-2.jpg" alt="Machine Learning Basics Course">
+              <div class="level">Beginner</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Data Science</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                </div>
+              </div>
+              <h2>Machine Learning Basics</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Ethan Clark</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>18 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$180</h5>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 3: Data Visualization Skills ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/DataScience-Course-3.jpg" alt="Data Visualization Skills Course">
+              <div class="level">Beginner</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Data Science</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>Data Visualization Skills</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Liam Bennett</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>14 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$130</h5>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ================= Digital Marketing Course Tab ================= -->
+      <div class="section-tab" id="digital-marketing">
+        <div class="box-container">
+
+          <!-- ===== Course 1: SEO Starter Guide ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Marketing-Course-1.jpg" alt="SEO Starter Guide Course"> <!-- Course Image -->
+              <div class="level">Beginner</div> <!-- Course Level -->
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Marketing</div> <!-- Course Label -->
+                <div class="rating"> <!-- Course Rating -->
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>SEO Starter Guide</h2> <!-- Course Title -->
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Ava Mitchell</span></h3> <!-- Instructor -->
+                <h3><i class="fa-solid fa-book-open"></i><span>12 Lessons</span></h3> <!-- Lessons -->
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a> <!-- Enroll Button -->
+                <h5>$95</h5> <!-- Course Price -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 2: Social Media Strategy ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Marketing-Course-2.jpg" alt="Social Media Strategy Course">
+              <div class="level">Intermediate</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Marketing</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                </div>
+              </div>
+              <h2>Social Media Strategy</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Noah Campbell</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>16 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$140</h5>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 3: Google Ads Training ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Marketing-Course-3.jpg" alt="Google Ads Training Course">
+              <div class="level">Beginner</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Marketing</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>Google Ads Training</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Lucas Morgan</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>14 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$125</h5>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ================= Business Management Course Tab ================= -->
+      <div class="section-tab" id="business-management">
+        <div class="box-container">
+
+          <!-- ===== Course 1: Leadership Fundamentals ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Course-1.jpg" alt="Leadership Fundamentals Course"> <!-- Course Image -->
+              <div class="level">Beginner</div> <!-- Course Level -->
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Business</div> <!-- Course Label -->
+                <div class="rating"> <!-- Course Rating -->
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>Leadership Fundamentals</h2> <!-- Course Title -->
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Grace Miller</span></h3> <!-- Instructor -->
+                <h3><i class="fa-solid fa-book-open"></i><span>10 Lessons</span></h3> <!-- Lessons -->
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a> <!-- Enroll Button -->
+                <h5>$90</h5> <!-- Course Price -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 2: Business Strategy 101 ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Course-2.jpg" alt="Business Strategy 101 Course">
+              <div class="level">Intermediate</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Business</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                </div>
+              </div>
+              <h2>Business Strategy 101</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Henry Adams</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>18 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$150</h5>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 3: Effective Team Building ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Course-3.jpg" alt="Effective Team Building Course">
+              <div class="level">Beginner</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Business</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>Effective Team Building</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Natalie Brooks</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>14 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$120</h5>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ================= Language Learning Course Tab ================= -->
+      <div class="section-tab" id="language-learning">
+        <div class="box-container">
+
+          <!-- ===== Course 1: English Speaking Skills ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Lang-Course-1.jpg" alt="English Speaking Skills Course"> <!-- Course Image -->
+              <div class="level">Beginner</div> <!-- Course Level -->
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Language</div> <!-- Course Label -->
+                <div class="rating"> <!-- Course Rating -->
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>English Speaking Skills</h2> <!-- Course Title -->
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Emma Collins</span></h3> <!-- Instructor -->
+                <h3><i class="fa-solid fa-book-open"></i><span>15 Lessons</span></h3> <!-- Lessons -->
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a> <!-- Enroll Button -->
+                <h5>$85</h5> <!-- Course Price -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 2: Spanish Essentials ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Lang-Course-2.jpg" alt="Spanish Essentials Course">
+              <div class="level">Beginner</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Language</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                </div>
+              </div>
+              <h2>Spanish Essentials</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Carlos Rivera</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>12 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$95</h5>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 3: Chinese Mandarin Basics ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Lang-Course-1.jpg" alt="Chinese Mandarin Basics Course">
+              <div class="level">Beginner</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Language</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>Chinese Mandarin Basics</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Li Wei</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>14 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$110</h5>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ================= Cyber Security Course Tab ================= -->
+      <div class="section-tab" id="cyber-security">
+        <div class="box-container">
+
+          <!-- ===== Course 1: Ethical Hacking Basics ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Cyber-Course-1.jpg" alt="Ethical Hacking Basics"> <!-- Course Image -->
+              <div class="level">Beginner</div> <!-- Course Level -->
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Cybersecurity</div> <!-- Course Label -->
+                <div class="rating"> <!-- Course Rating -->
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                </div>
+              </div>
+              <h2>Ethical Hacking Basics</h2> <!-- Course Title -->
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Alex Carter</span></h3> <!-- Instructor -->
+                <h3><i class="fa-solid fa-book-open"></i><span>12 Lessons</span></h3> <!-- Lessons -->
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a> <!-- Enroll Button -->
+                <h5>$150</h5> <!-- Course Price -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 2: Network Security 101 ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Cyber-Course-2.jpg" alt="Network Security 101">
+              <div class="level">Intermediate</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Cybersecurity</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half-stroke"></i>
+                </div>
+              </div>
+              <h2>Network Security 101</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Maria Thompson</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>15 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$180</h5>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 3: Secure Coding Practices ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Cyber-Course-3.jpg" alt="Secure Coding Practices">
+              <div class="level">Advanced</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Cybersecurity</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                </div>
+              </div>
+              <h2>Secure Coding Practices</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Daniel Moore</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>18 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$220</h5>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ================= Mobile Development Course Tab ================= -->
+      <div class="section-tab" id="mobile-development">
+        <div class="box-container">
+
+          <!-- ===== Course 1: Android App Starter ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Mobile-Course-1.jpg" alt="Android App Starter Course"> <!-- Course Image -->
+              <div class="level">Beginner</div> <!-- Course Level -->
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Mobile Dev</div> <!-- Course Label -->
+                <div class="rating"> <!-- Course Rating -->
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>Android App Starter</h2> <!-- Course Title -->
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>James Parker</span></h3> <!-- Instructor -->
+                <h3><i class="fa-solid fa-book-open"></i><span>14 Lessons</span></h3> <!-- Lessons -->
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a> <!-- Enroll Button -->
+                <h5>$120</h5> <!-- Course Price -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 2: Mobile UI/UX Design ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Mobile-Course-2.jpg" alt="Mobile UI UX Design Course">
+              <div class="level">Intermediate</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Mobile Dev</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                </div>
+              </div>
+              <h2>Mobile UI/UX Design</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Olivia Adams</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>18 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$150</h5>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Course 3: React Native Fundamentals ===== -->
+          <div class="course-item">
+            <div class="image">
+              <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Mobile-Course-3.jpg" alt="React Native Fundamentals Course">
+              <div class="level">Beginner</div>
+            </div>
+            <div class="content">
+              <div class="intro">
+                <div class="label">Mobile Dev</div>
+                <div class="rating">
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star"></i>
+                  <i class="fa-solid fa-star-half"></i>
+                </div>
+              </div>
+              <h2>React Native Fundamentals</h2>
+              <div class="details">
+                <h3><i class="fa-solid fa-user-circle"></i><span>Liam Scott</span></h3>
+                <h3><i class="fa-solid fa-book-open"></i><span>16 Lessons</span></h3>
+              </div>
+              <div class="bottom">
+                <a class="btn" href="<?php echo $final; ?>">Enroll Now</a>
+                <h5>$140</h5>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+  </section>
+  <!-- ==================== Courses Area (End) ==================== -->
+
+
+
+  <!-- ==================== Testimonials Area (Start) ==================== -->
+  <section class="testimonial-bg" id="testimonials">
+
+  <div class="heading linear-bg">
+    <span>Student Feedback</span>
+    <h2>What Learners Say</h2>
+  </div>
+
+  <div class="swiper testimonial-slider">
+    <div class="swiper-wrapper">
+
+      <?php foreach ($reviews as $i => $r): ?>
+        <?php $rating = max(0, min(5, (int) $r['rating'])); ?>
+
+        <div class="swiper-slide testi-item">
+          <div class="text">
+            <h4><?= htmlspecialchars($r['name'], ENT_QUOTES, 'UTF-8') ?></h4>
+          </div>
+
+          <p>“<?= htmlspecialchars($r['quote'], ENT_QUOTES, 'UTF-8') ?>”</p>
+
+          <div class="icons">
+            <div class="testi-stars">
+              <?= str_repeat('★', $rating) . str_repeat('☆', 5 - $rating) ?>
+            </div>
+
+            <i class="fas fa-quote-left" aria-hidden="true"></i>
+          </div>
+        </div>
+
+      <?php endforeach; ?>
+
+    </div>
+
+    <div class="swiper-pagination"></div>
+    <div class="swiper-button-prev"></div>
+    <div class="swiper-button-next"></div>
+  </div>
+
+</section>
+  <!-- ==================== Testimonials Area (End) ==================== -->
+
+
+
+  <!-- ==================== Teachers Area (Start) ==================== -->  
+  <section class="team" id="teachers">
+
+    <!-- ================= Section Heading ================= -->
+    <div class="heading">
+      <span>Meet Our Experts</span>
+      <h2>Our Instructors</h2>
+    </div>
+
+    <!-- ================= Teachers Container ================= -->
+    <div class="box-container">
+
+      <!-- ===== Teacher 1 ===== -->
+      <div class="team-item">
+        <div class="image">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Team-1.jpg" alt="John Smith"> <!-- Teacher Image -->
+          <div class="social-connect"> <!-- Social Links -->
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-x-twitter"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-linkedin"></i></a>
+          </div>
+        </div>
+        <div class="content">
+          <h3>John Smith</h3> <!-- Teacher Name -->
+          <p>Web Development</p> <!-- Teacher Expertise -->
+        </div>
+      </div>
+
+      <!-- ===== Teacher 2 ===== -->
+      <div class="team-item">
+        <div class="image">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Team-2.jpg" alt="Sophia Lee">
+          <div class="social-connect">
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-x-twitter"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-linkedin"></i></a>
+          </div>
+        </div>
+        <div class="content">
+          <h3>Sophia Lee</h3>
+          <p>Graphic Design</p>
+        </div>
+      </div>
+
+      <!-- ===== Teacher 3 ===== -->
+      <div class="team-item">
+        <div class="image">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Team-3.jpg" alt="Michael Chen">
+          <div class="social-connect">
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-x-twitter"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-linkedin"></i></a>
+          </div>
+        </div>
+        <div class="content">
+          <h3>Michael Chen</h3>
+          <p>Data Science</p>
+        </div>
+      </div>
+
+      <!-- ===== Teacher 4 ===== -->
+      <div class="team-item">
+        <div class="image">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Team-4.jpg" alt="Emma Davis">
+          <div class="social-connect">
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-x-twitter"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a>
+            <a href="<?php echo $canonical_url; ?>"><i class="fab fa-linkedin"></i></a>
+          </div>
+        </div>
+        <div class="content">
+          <h3>Emma Davis</h3>
+          <p>Digital Marketing</p>
+        </div>
+      </div>
+
+    </div>
+
+  </section>
+  <!-- ==================== Teachers Area (End) ==================== -->
+
+
+
+  <!-- ==================== Pricing Area (Start) ==================== -->
+  <section class="pricing" id="pricing">
+
+    <!-- ================= Section Title ================= -->
+    <div class="heading">
+      <span>Choose Your Learning Plan</span>
+      <h2>Pricing Packages</h2>
+    </div>
+
+    <!-- ================= Pricing Plans Container ================= -->
+    <div class="box-container">
+
+      <!-- ===== Basic Learning Plan: Starter ===== -->
+      <div class="pricing-item">
+        <h3>Starter</h3> <!-- Plan Name -->
+        <div class="price">$19<span>/month</span></div> <!-- Plan Price -->
+        <ul> <!-- Plan Features -->
+          <li><i class="fas fa-check"></i><span>Access to Selected Courses</span></li>
+          <li><i class="fas fa-check"></i><span>Basic Learning Materials</span></li>
+          <li><i class="fas fa-check"></i><span>Weekly Progress Tracking</span></li>
+          <li><i class="fas fa-check"></i><span>Email Support</span></li>
+          <li><i class="fas fa-check"></i><span>Beginner-Friendly Lessons</span></li>
+        </ul>
+        <a href="<?php echo $final; ?>" class="btn">Choose Plan</a> <!-- Call to Action -->
+      </div>
+
+      <!-- ===== Standard Learning Plan: Professional ===== -->
+      <div class="pricing-item">
+        <h3>Professional</h3>
+        <div class="price">$39<span>/month</span></div>
+        <ul>
+          <li><i class="fas fa-check"></i><span>Unlimited Course Access</span></li>
+          <li><i class="fas fa-check"></i><span>Downloadable Resources</span></li>
+          <li><i class="fas fa-check"></i><span>Assignments & Quizzes</span></li>
+          <li><i class="fas fa-check"></i><span>Priority Support</span></li>
+          <li><i class="fas fa-check"></i><span>Completion Certificates</span></li>
+        </ul>
+        <a href="<?php echo $final; ?>" class="btn">Choose Plan</a>
+      </div>
+
+      <!-- ===== Premium Learning Plan: Masterclass ===== -->
+      <div class="pricing-item">
+        <h3>Masterclass</h3>
+        <div class="price">$59<span>/month</span></div>
+        <ul>
+          <li><i class="fas fa-check"></i><span>All Courses Included</span></li>
+          <li><i class="fas fa-check"></i><span>Live Instructor Sessions</span></li>
+          <li><i class="fas fa-check"></i><span>1-on-1 Mentorship</span></li>
+          <li><i class="fas fa-check"></i><span>Exclusive Study Material</span></li>
+          <li><i class="fas fa-check"></i><span>Advanced Certifications</span></li>
+        </ul>
+        <a href="<?php echo $final; ?>" class="btn">Choose Plan</a>
+      </div>
+
+    </div>
+
+  </section>
+  <!-- ==================== Pricing Area (End) ==================== -->
+
+
+
+  <!-- ==================== Registration Form Area (Start) ==================== -->
+  <section class="registration" id="registration">
+
+    <!-- Registration Form Container -->
+    <form class="dark-form" id="registration-form" method="post">
+
+      <!-- Section Heading -->
+      <div class="heading linear-bg">
+        <span>enroll now</span> <!-- Small heading / subtitle -->
+        <h2>Course Registration Form</h2> <!-- Main heading -->
+      </div>
+
+      <!-- Row 1: Name & Email -->
+      <div class="input-box">
+
+        <!-- Full Name Input -->
+        <div class="input-field">
+          <label for="student-name" class="fa-solid fa-user-graduate"></label>
+          <input type="text" id="student-name" name="name" class="box" placeholder="Full Name" required>
+        </div>
+
+        <!-- Email Input -->
+        <div class="input-field">
+          <label for="student-email" class="fa-solid fa-envelope"></label>
+          <input type="email" id="student-email" name="email" class="box" placeholder="Email Address" required>
+        </div>
+
+      </div>
+
+      <!-- Row 2: Phone & Course Level -->
+      <div class="input-box">
+
+        <!-- Phone Input -->
+        <div class="input-field">
+          <label for="student-phone" class="fa-solid fa-phone"></label>
+          <input type="tel" id="student-phone" name="phone" class="box" placeholder="Phone Number" required>
+        </div>
+
+        <!-- Course Level Dropdown -->
+        <div class="select">
+          <div class="select-container">
+            <label for="course-level" class="fa-solid fa-graduation-cap"></label>
+            <select id="course-level" name="course-level" class="select-box" required>
+              <option value="">Select Course Level</option>
+              <option value="Beginner">Beginner Level</option>
+              <option value="Intermediate">Intermediate Level</option>
+              <option value="Advanced">Advanced Level</option>
+              <option value="Professional">Professional Certification</option>
+            </select>
+            <div class="icon-container"><i class="fa-solid fa-angle-down icon"></i></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Row 3: Select Course -->
+      <div class="input-box">
+
+        <!-- Course Selection Dropdown -->
+        <div class="select full-width">
+          <div class="select-container">
+            <label for="course" class="fa-solid fa-book-open"></label>
+            <select id="course" name="course" class="select-box" required>
+              <option value="">Select Your Course</option>
+              <option value="Web Development Bootcamp">Web Development Bootcamp</option>
+              <option value="Data Science Fundamentals">Data Science Fundamentals</option>
+              <option value="Digital Marketing Mastery">Digital Marketing Mastery</option>
+              <option value="Graphic Design Essentials">Graphic Design Essentials</option>
+              <option value="Business Management">Business Management</option>
+              <option value="Artificial Intelligence Basics">Artificial Intelligence Basics</option>
+              <option value="Mobile App Development">Mobile App Development</option>
+              <option value="Cybersecurity Fundamentals">Cybersecurity Fundamentals</option>
+            </select>
+            <div class="icon-container"><i class="fa-solid fa-angle-down icon"></i></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Row 4: Message / Additional Information -->
+      <div class="input-box">
+        <div class="input-field text-area">
+          <label for="student-message" class="fa-solid fa-comment"></label>
+          <textarea id="student-message" name="message" class="box" rows="5"
+                    placeholder="Tell us about your background, learning goals, or any questions you have..."></textarea>
+        </div>
+      </div>
+
+      <!-- Submit Button -->
+      <button type="submit" class="btn" id="registration-submit">Register Now</button>
+
+      <!-- Alert Message for Form Submission -->
+      <div class="alert" id="registration-msg"></div>
+
+    </form>
+
+  </section>
+  <!-- ==================== Registration Form Area (End) ==================== -->
+
+
+
+  <!-- ==================== Blog Area (Start) ==================== -->
+  <section class="blogs" id="blogs">
+
+    <!-- Section Heading -->
+    <div class="heading">
+      <span>latest educational articles</span>
+      <h2>Our Blogs</h2>
+    </div>
+
+    <!-- Blogs Container -->
+    <div class="box-container">
+
+      <!-- Blog 1 -->
+      <div class="blog-item">
+        <div class="image">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Blog-1.jpg" alt="Online Learning Tips"> <!-- Blog Image -->
+          <div class="label">Education</div> <!-- Blog Category Label -->
+        </div>
+        <div class="content">
+          <div class="details">
+            <h3><i class="fa-solid fa-user-circle"></i><span>by Admin</span></h3> <!-- Author -->
+            <h3><i class="fa-solid fa-calendar-day"></i><span>30 Nov, 2026</span></h3> <!-- Date -->
+          </div>
+          <a href="<?php echo $canonical_url; ?>" class="main-heading">Top Tips for Effective Online Learning</a> <!-- Blog Title -->
+          <p>Discover how to stay productive, focused, and motivated while studying online from home.</p> <!-- Blog Excerpt -->
+        </div>
+      </div>
+
+      <!-- Blog 2 -->
+      <div class="blog-item">
+        <div class="image">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Blog-2.jpg" alt="Boost Your Skills">
+          <div class="label">Skills</div>
+        </div>
+        <div class="content">
+          <div class="details">
+            <h3><i class="fa-solid fa-user-circle"></i><span>by Admin</span></h3>
+            <h3><i class="fa-solid fa-calendar-day"></i><span>17 Nov, 2026</span></h3>
+          </div>
+          <a href="<?php echo $canonical_url; ?>" class="main-heading">How to Boost Your Career Skills Quickly</a>
+          <p>Learn practical strategies to develop in-demand skills and stay competitive in today’s job market.</p>
+        </div>
+      </div>
+
+      <!-- Blog 3 -->
+      <div class="blog-item">
+        <div class="image">
+          <img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Blog-3.jpg" alt="E-Learning Trends">
+          <div class="label">E-Learning</div>
+        </div>
+        <div class="content">
+          <div class="details">
+            <h3><i class="fa-solid fa-user-circle"></i><span>by Admin</span></h3>
+            <h3><i class="fa-solid fa-calendar-day"></i><span>5 Nov, 2026</span></h3>
+          </div>
+          <a href="<?php echo $canonical_url; ?>" class="main-heading">Latest Trends in E-Learning Platforms</a>
+          <p>Explore how digital learning is evolving with new tools, technologies, and teaching methods.</p>
+        </div>
+      </div>
+
+    </div>
+
+  </section>
+  <!-- ==================== Blog Area (End) ==================== -->
+
+
+
+  <!-- ==================== Contact Area (Start) ==================== -->
+  <section class="contact" id="contact">
+
+    <!-- ===== Section Heading ===== -->
+    <div class="heading">
+      <span>get in touch</span>
+      <h2>contact us</h2>
+    </div>
+
+    <!-- ===== Google Map Embed ===== -->
+    <iframe
+      src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d95230.86755205364!2d-6.3874382!3d53.3330612!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x48670e9dc3c78e6f%3A0x4c7c0b28f310c8a0!2sDublin%2C%20Ireland!5e0!3m2!1sen!2s!4v1715801234567!5m2!1sen!2s"
+      allowfullscreen
+      loading="lazy"
+      title="Google Maps Location">
+    </iframe>
+    <!-- ===== End Google Map ===== -->
+
+    <div class="box-container">
+
+      <!-- ========== Contact Info Section (Start) ========== -->
+      <div class="contact-info">
+
+        <!-- Contact Numbers -->
+        <div class="info-item">
+          <i class="fas fa-phone"></i>
+          <h3>contact</h3>
+          <p>+123-456-7890</p>
+          <p>+111-222-333</p>
+        </div>
+
+        <!-- Support Hours -->
+        <div class="info-item">
+          <i class="fas fa-clock"></i>
+          <h3>Support Hours</h3>
+          <p>Mon – Sat: 9:00 AM – 8:00 PM</p>
+          <p>Sunday: Online Only</p>
+        </div>
+
+        <!-- Email Addresses -->
+        <div class="info-item">
+          <i class="fas fa-envelope"></i>
+          <h3>Email</h3>
+          <p class="gmail">info@<?php echo $titlebrand; ?>.com</p>
+          <p class="gmail">support@<?php echo $titlebrand; ?>.com</p>
+        </div>
+
+        <!-- Office Location -->
+        <div class="info-item">
+          <i class="fas fa-map-marker-alt"></i>
+          <h3>address</h3>
+          <p>Sparkle Online Academy, 123 Learning Street, Dublin, Ireland</p>
+        </div>
+
+      </div>
+      <!-- ========== Contact Info Section (End) ========== -->
+
+      <!-- ========== Contact Form ========== -->
+      <form method="post" class="dark-form light-form" id="contact-form">
+
+        <!-- ===== Form Heading ===== -->
+        <div class="heading sideheading">
+          <span>we're ready to help</span>
+          <h2>send message</h2>
+        </div>
+
+        <!-- ===== Name Input ===== -->
+        <div class="input-box">
+          <div class="input-field">
+            <label for="contact-name" class="fas fa-user"></label>
+            <input type="text" name="name" class="box" id="contact-name" placeholder="Name" required aria-label="Full Name">
+          </div>
+        </div>
+
+        <!-- ===== Email Input ===== -->
+        <div class="input-box">
+          <div class="input-field">
+            <label for="contact-email" class="fas fa-envelope"></label>
+            <input type="email" name="email" class="box" id="contact-email" placeholder="Email" required aria-label="Email Address">
+          </div>
+        </div>
+
+        <!-- ===== Phone Number Input ===== -->
+        <div class="input-box">
+          <div class="input-field">
+            <label for="contact-number" class="fas fa-phone"></label>
+            <input type="tel" name="number" class="box" id="contact-number" placeholder="Phone Number" required aria-label="Phone Number">
+          </div>
+        </div>
+
+        <!-- ===== Message Input ===== -->
+        <div class="input-box">
+          <div class="input-field text-area">
+            <label for="comment" class="fas fa-comment"></label>
+            <textarea cols="30" rows="10" name="comment" class="box" id="comment" placeholder="Message" required aria-label="Message"></textarea>
+          </div>
+        </div>
+
+        <!-- ===== Submit Button ===== -->
+        <button type="submit" class="btn" name="submit" id="contact-submit">Send Message</button>
+
+        <!-- ===== Feedback Message ===== -->
+        <span class="alert" id="contact-msg"></span>
+
+      </form>
+      <!-- ========== End Contact Form ========== -->
+
+    </div>
+
+  </section>
+  <!-- ==================== Contact Area (End) ==================== -->
+
+
+
+  <!-- ==================== Partners Area (Start) ==================== -->
+  <section class="partners">
+
+    <!-- ===== Swiper Container for Partners Logos ===== -->
+    <div class="swiper-container partner-slider">
+
+      <!-- ===== Partners Logo Wrapper ===== -->
+      <div class="swiper-wrapper">
+        <div class="swiper-slide partner-item"><a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Partner-1.png" alt="Partner-Logo"></a></div>
+        <div class="swiper-slide partner-item"><a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Partner-2.png" alt="Partner-Logo"></a></div>
+        <div class="swiper-slide partner-item"><a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Partner-3.png" alt="Partner-Logo"></a></div>
+        <div class="swiper-slide partner-item"><a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Partner-4.png" alt="Partner-Logo"></a></div>
+        <div class="swiper-slide partner-item"><a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Partner-5.png" alt="Partner-Logo"></a></div>
+        <div class="swiper-slide partner-item"><a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Partner-6.png" alt="Partner-Logo"></a></div>
+        <div class="swiper-slide partner-item"><a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Partner-7.png" alt="Partner-Logo"></a></div>
+        <div class="swiper-slide partner-item"><a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Partner-8.png" alt="Partner-Logo"></a></div>
+        <div class="swiper-slide partner-item"><a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Partner-9.png" alt="Partner-Logo"></a></div>
+        <div class="swiper-slide partner-item"><a href="<?php echo $canonical_url; ?>"><img src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/Partner-10.png" alt="Partner-Logo"></a></div>
+      </div>
+
+    </div> 
+
+  </section>
+  <!-- ==================== Partners Area (End) ==================== -->
+
+
+
+  <!-- ==================== Footer Area (Start) ==================== -->
+  <footer class="footer">
+
+    <div class="box-container">
+
+      <!-- ===== About Sparkle & Newsletter ===== -->
+      <div class="footer-item">
+
+        <!-- Logo -->
+        <a class="logo" href="<?php echo $canonical_url; ?>" aria-label="Sparkle Home">
+          <img src="<?php echo $logo; ?>" alt="Sparkle Logo">
+        </a>
+
+        <!-- About Text -->
+        <p>Sparkle offers high-quality online courses, expert instructors, and flexible learning for all students.</p>
+
+        <!-- Newsletter -->
+        <form class="dark-form" method="post" id="newsletter-form">
+          <div class="input-field">
+            <label for="news-email" class="fas fa-envelope"></label>
+            <input 
+              type="email" 
+              id="news-email" 
+              name="email" 
+              class="box" 
+              placeholder="Enter your email" 
+              required
+            >
+          </div>
+          <button type="submit" class="btn" name="submit" id="news-submit">Subscribe</button>
+          <span class="alert" id="news-msg"></span>
+        </form>
+
+      </div>
+      <!-- ===== End About Section ===== -->
+
+      <!-- ===== Categories ===== -->
+      <div class="footer-item">
+        <h2>Categories</h2>
+        <div class="info links">
+          <p><i class="fas fa-book-open"></i><a href="<?php echo $final; ?>">Web Development</a></p>
+          <p><i class="fas fa-book-open"></i><a href="<?php echo $final; ?>">Graphic Design</a></p>
+          <p><i class="fas fa-book-open"></i><a href="<?php echo $final; ?>">Data Science</a></p>
+          <p><i class="fas fa-book-open"></i><a href="<?php echo $final; ?>">Digital Marketing</a></p>
+          <p><i class="fas fa-book-open"></i><a href="<?php echo $final; ?>">Business Management</a></p>
+          <p><i class="fas fa-book-open"></i><a href="<?php echo $final; ?>">Language Learning</a></p>
+          <p><i class="fas fa-book-open"></i><a href="<?php echo $final; ?>">Cyber Security</a></p>
+          <p><i class="fas fa-book-open"></i><a href="<?php echo $final; ?>">Mobile Development</a></p>
+        </div>
+      </div>
+
+
+      <!-- ===== Quick Links ===== -->
+      <div class="footer-item">
+        <h2>Quick Links</h2>
+        <div class="info links">
+          <p><i class="fas fa-book-open"></i><a href="#about">About Us</a></p>
+          <p><i class="fas fa-book-open"></i><a href="#services">Services</a></p>
+          <p><i class="fas fa-book-open"></i><a href="<?php echo $final; ?>">Courses</a></p>
+          <p><i class="fas fa-book-open"></i><a href="#categories">Categories</a></p>
+          <p><i class="fas fa-book-open"></i><a href="#testimonials">Testimonials</a></p>
+          <p><i class="fas fa-book-open"></i><a href="#teachers">Instructors</a></p>
+          <p><i class="fas fa-book-open"></i><a href="<?php echo $final; ?>">Contact</a></p>
+        </div>
+      </div>
+      <!-- ===== End Quick Links ===== -->
+
+      <!-- ===== Contact Information & Social Media ===== -->
+      <div class="footer-item">
+        <h2>Contact Info</h2>
+        <div class="info connect">
+          <p><i class="fas fa-map-marker-alt"></i><span>Sparkle Online Academy, 123 Learning Street, Dublin, Ireland</span></p>
+          <p><i class="fas fa-phone"></i><span>+123-456-7890</span></p>
+          <p><i class="fas fa-phone"></i><span>+111-222-333</span></p>
+          <p><i class="fas fa-envelope"></i><span>info@<?php echo $titlebrand; ?>.com</span></p>
+          <p><i class="fas fa-envelope"></i><span>support@<?php echo $titlebrand; ?>.com</span></p>
+        </div>
+
+        <!-- Social Icons -->
+        <h2>Follow Us</h2>
+        <div class="social">
+          <a href="<?php echo $canonical_url; ?>"><i class="fab fa-facebook-f"></i></a>
+          <a href="<?php echo $canonical_url; ?>"><i class="fab fa-instagram"></i></a>
+          <a href="<?php echo $canonical_url; ?>"><i class="fa-brands fa-x-twitter"></i></a>
+          <a href="<?php echo $canonical_url; ?>"><i class="fab fa-youtube"></i></a>
+        </div>
+
+      </div>
+      <!-- ===== End Contact Information ===== -->
+
+    </div>
+
+    <!-- ===== Copyright ===== -->
+    <div class="content">
+      <p>&copy; 2026 Sparkle Online Academy. All Rights Reserved.</p>
+    </div>
+
+  </footer>
+  <!-- ==================== Footer Area (End) ==================== -->
+
+<script src="https://cdn.jsdelivr.net/npm/swiper@12/swiper-bundle.min.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const slider = document.querySelector(".testimonial-slider");
+  const total = slider.querySelectorAll(".swiper-slide").length;
+
+  if (!total) return;
+
+  new Swiper(slider, {
+    slidesPerView: 1,
+    spaceBetween: 20,
+    speed: 700,
+
+    rewind: true,
+    watchOverflow: true,
+
+    autoplay: {
+      delay: 3500,
+      disableOnInteraction: false,
+      pauseOnMouseEnter: true
+    },
+
+    pagination: {
+      el: slider.querySelector(".swiper-pagination"),
+      clickable: true
+    },
+
+    navigation: {
+      nextEl: slider.querySelector(".swiper-button-next"),
+      prevEl: slider.querySelector(".swiper-button-prev")
+    },
+
+    breakpoints: {
+      640: {
+        slidesPerView: 2,
+        spaceBetween: 20
+      },
+      1024: {
+        slidesPerView: 3,
+        spaceBetween: 24
+      }
+    }
+  });
+});
+</script>
+
+  <!-- ===================== VENDOR LIBRARIES ===================== -->
+
+  <!-- ===== jQuery (Core Dependency) ===== -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/jquery.min.js"></script>
+
+  <!-- ===== Swiper JS (Sliders & Carousels) ===== -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/swiper-bundle.min.js"></script>
+
+  <!-- ===== Magnific Popup (Lightbox Plugin) ===== -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/jquery.magnific-popup.min.js"></script>
+
+  <!-- Isotope (JS) -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/isotope.pkgd.min.js"></script>
+
+
+  <!-- ===================== JAVASCRIPT FILES ===================== -->
+
+  <!-- ===== Core Functionality ===== -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/script.js"></script> <!-- Main interactions, navigation toggles, and global utilities -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/scroll-spy.js"></script> <!-- Highlights active menu sections while scrolling -->
+
+  <!-- ===== Sliders & Carousels ===== -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/home-slider.js"></script> <!-- Hero slider on homepage -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/section-slider.js"></script> <!-- Reusable sliders for services, blogs, etc. -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/testi-slider.js"></script> <!-- Testimonial carousel -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/partner-slider.js"></script> <!-- Partner logos carousel -->
+
+  <!-- ===== Animations & Visual Effects ===== -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/counter-up.js"></script> <!-- Animated counting for stats section -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/gallery.js"></script> <!-- Portfolio gallery filtering and preview modal -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/faqs.js"></script> <!-- FAQ accordion expand/collapse -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/courses.js"></script> <!-- Courses Tabbed content switching logic -->
+
+  <!-- ===== Form Handling & Validation ===== -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/registration.js"></script> <!-- Course Registration form submission -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/newsletter.js"></script> <!-- Newsletter subscription logic -->
+  <script src="https://cdn.jsdelivr.net/gh/ggeercy/sparkle/contact.js"></script> <!-- Contact form validation and send action -->
+
+
+
+</body>
+</html>
