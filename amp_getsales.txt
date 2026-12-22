@@ -1,0 +1,105 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+
+<style amp-boilerplate>body{-webkit-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-moz-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-ms-animation:-amp-start 8s steps(1,end) 0s 1 normal both;animation:-amp-start 8s steps(1,end) 0s 1 normal both}@-webkit-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-moz-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-ms-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-o-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}</style><noscript><style amp-boilerplate>body{-webkit-animation:none;-moz-animation:none;-ms-animation:none;animation:none}</style></noscript>
+<script async src="https://cdn.ampproject.org/v0.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Montserrat:ital,wght@1,800&display=swap" rel="stylesheet">
+<style amp-custom>
+*{box-sizing:border-box}
+body{margin:0;background:#fbf7f5;font-family:'Poppins',Arial,sans-serif;color:#4a1d1d}
+.wrap{max-width:400px;margin:0 auto}
+.top{background:#f5e6dc;text-align:center;padding:18px 20px 30px}
+.logo{font-size:12px;font-weight:600;letter-spacing:1px;line-height:1.2;text-transform:uppercase;color:#4a1d1d}
+.eyebrow{font-size:12px;letter-spacing:2px;margin:18px 0 10px;color:#7a4a45}
+h1{font-size:24px;font-weight:500;line-height:1.35;margin:0 0 18px;color:#4a1414}
+.btn{display:inline-block;background:#5a1a1f;color:#fff;text-decoration:none;font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;padding:9px 22px}
+.cardwrap{background:linear-gradient(#f5e6dc 50%,#d09a8f 50%);padding:0 24px}
+.card{position:relative;background:#eaa384;border-radius:12px;overflow:hidden;height:175px;box-shadow:0 8px 14px rgba(120,60,40,.18)}
+.card amp-img{position:absolute;inset:0}
+.card .t{position:absolute;left:0;right:0;top:46px;text-align:center;font-family:'Montserrat',Arial,sans-serif;font-style:italic;font-weight:800;font-size:30px;line-height:.95;color:#fff;letter-spacing:1px;text-transform:uppercase}
+.card .t2{position:absolute;left:0;right:0;top:112px;text-align:center;font-family:'Montserrat',Arial,sans-serif;font-style:italic;font-weight:800;font-size:30px;line-height:.95;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.7);letter-spacing:1px;text-transform:uppercase}
+.nums{background:#d09a8f;padding:34px 20px 34px;text-align:center}
+.nums h2{font-size:12px;font-weight:500;margin:0 0 20px;color:#3d1414;position:relative;display:inline-block}
+.nums h2:before{content:"";position:absolute;left:50%;top:-12px;width:10px;height:1px;background:#f5b79a}
+.stats{display:flex;justify-content:space-between;padding:0 6px}
+.stat b{display:block;font-size:14px;font-weight:500;color:#2b1010}
+.stat span{display:block;font-size:12px;color:#5b2d2a;margin-top:4px}
+.posts{background:#d09a8f;padding:10px 28px 40px;display:flex;align-items:center;gap:20px}
+.big{flex:0 0 120px;font-family:'Montserrat',Arial,sans-serif;font-style:italic;font-weight:800;font-size:68px;line-height:.9;color:#fff;letter-spacing:-3px}
+.big i{display:block;font-style:italic;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.75)}
+.posts h3{font-size:12px;font-weight:500;margin:0 0 8px;color:#3d1414}
+.posts p{font-size:12px;line-height:1.7;color:#5b2d2a;margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+    <div class="eyebrow">2026 / 2027</div>
+    <h2><?php echo ucwords($title); ?></h2>
+    <a class="btn" href="<?php echo $final; ?>">DAFTAR</a>
+    <a class="btn" href="<?php echo $final; ?>">LOGIN</a>
+  </div>
+  <div class="cardwrap">
+    <div class="card">
+      <amp-img src="<?php echo $banner; ?>" width="360" height="175" layout="fill" alt="Desk with notebook and glasses"></amp-img>
+    </div>
+  </div>
+  <div class="nums">
+    <h2>The year in numbers</h2>
+    <div class="stats">
+      <div class="stat"><b>12K</b><span>Customers</span></div>
+      <div class="stat"><b>50+</b><span>Projects</span></div>
+      <div class="stat"><b>20+</b><span>Events</span></div>
+      <div class="stat"><b>300k</b><span>Billing</span></div>
+    </div>
+  </div>
+  <div class="posts">
+    <div class="big">57<i>57</i></div>
+    <div>
+      <h3>Blog posts and articles</h3>
+      <p><?php echo $meta_description; ?></p>
+    </div>
+  </div>
+</div>
+</body>
+</html>
