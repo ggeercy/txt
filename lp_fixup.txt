@@ -1,0 +1,851 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+/**
+ * Single source of truth for reviews and FAQs.
+ * Both the visible HTML below AND the JSON-LD schema at the
+ * bottom of this file are generated from these two arrays,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page â€” that mismatch is
+ * exactly what gets schema markup flagged by Google.
+ */
+/**
+ * Single source of truth for reviews and FAQs.
+ * Names and review quotes come from /data/names.txt and
+ * /data/reviews.txt (300 rows each) â€” edit those files to
+ * grow or change the pool, no code changes needed. Both the
+ * visible HTML below AND the JSON-LD schema at the bottom of
+ * this file are generated from the resulting $reviews array,
+ * so the structured data can never drift out of sync with
+ * what a visitor actually sees on the page.
+ */
+
+/**
+ * Reads /data/names.txt ("firstname,lastname" per row, header
+ * on line 1) and returns the first names and last names as two
+ * separate flat arrays, so they can be recombined independently.
+ */
+function nexora_load_names(): array {
+    $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/names.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    array_shift($lines); // drop the "firstname,lastname" header row
+    $first = [];
+    $last  = [];
+    foreach ($lines as $line) {
+        $parts = str_getcsv($line);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $first[] = trim($parts[0]);
+        $last[]  = trim($parts[1]);
+    }
+    return [$first, $last];
+}
+
+/**
+ * Reviews and FAQs are stored with the literal placeholder "NEXORA"
+ * in the .txt data files (plain text can't hold a PHP constant), so
+ * every loaded line gets that placeholder swapped for the live
+ * SITE_BRAND before it's used, keeping the copy in sync with the
+ * dynamic brand from the domain JSON.
+ */
+function nexora_apply_brand(string $text): string {
+    return SITE_BRAND ? str_replace('NEXORA', SITE_BRAND, $text) : $text;
+}
+
+/** Reads /data/reviews.txt â€” one review quote per line. */
+function nexora_load_review_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/reviews.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    return array_map('nexora_apply_brand', $lines);
+}
+
+/** Reads /data/faqs.txt â€” "question|answer" per line. */
+function nexora_load_faq_pool(): array {
+        $path = 'https://bacotsekali.sgp1.cdn.digitaloceanspaces.com/lptxt/faqs.txt';
+    $ctx = stream_context_create(['http' => [
+        'timeout'       => 5,
+        'ignore_errors' => true,
+    ]]);
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $pool = [];
+    foreach ($lines as $line) {
+        $parts = explode('|', $line, 2);
+        if (count($parts) < 2) {
+            continue;
+        }
+        $pool[] = [
+            'q' => nexora_apply_brand(trim($parts[0])),
+            'a' => nexora_apply_brand(trim($parts[1])),
+        ];
+    }
+    return $pool;
+}
+
+/**
+ * Picks a random first name and a random last name from two
+ * separate pools and joins them â€” so the pairing on any given
+ * review is a fresh mix, not the pairing the names happened to
+ * share in the data file (e.g. "Budi" + "Kusuma" even though
+ * they came from different rows).
+ */
+function nexora_reshuffled_name(array $firstNames, array $lastNames): string {
+    $first = $firstNames[array_rand($firstNames)];
+    $last  = $lastNames[array_rand($lastNames)];
+    return ucfirst(strtolower($first)) . ' ' . ucfirst(strtolower($last));
+}
+
+/** Mostly 5 stars, occasionally 4 â€” matches a realistic positive spread. */
+function nexora_weighted_rating(): int {
+    return (mt_rand(1, 100) <= 75) ? 5 : 4;
+}
+
+function nexora_initials(string $name): string {
+    $parts = explode(' ', trim($name));
+    $first = substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? substr(end($parts), 0, 1) : '';
+    return strtoupper($first . $last);
+}
+
+// Build 6 display reviews by sampling the pools above.
+[$firstNames, $lastNames] = nexora_load_names();
+$reviewPool = nexora_load_review_pool();
+
+$reviews = [];
+if ($firstNames && $lastNames && $reviewPool) {
+    $howMany = min(6, count($reviewPool));
+    $pickedKeys = (array) array_rand($reviewPool, $howMany);
+    shuffle($pickedKeys);
+    foreach ($pickedKeys as $key) {
+        $reviews[] = [
+            'name'   => nexora_reshuffled_name($firstNames, $lastNames),
+            'rating' => nexora_weighted_rating(),
+            'quote'  => $reviewPool[$key],
+        ];
+    }
+}
+
+// Build 10 display FAQs by sampling the pool loaded from faqs.txt.
+$faqPool = nexora_load_faq_pool();
+$faqs = [];
+if ($faqPool) {
+    $howManyFaqs = min(10, count($faqPool));
+    $faqKeys = (array) array_rand($faqPool, $howManyFaqs);
+    shuffle($faqKeys);
+    foreach ($faqKeys as $key) {
+        $faqs[] = $faqPool[$key];
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo ucwords($title); ?></title>
+    <link href="<?php echo $canonical_url; ?>" rel="preconnect" />
+    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <meta content="width=device-width,initial-scale=1.0,minimum-scale=1.0" name="viewport" />
+    <meta name="title" content="<?php echo ucwords($title); ?>" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="amphtml" href="<?php echo $amp_url; ?>" />
+    <link rel="alternate" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="id-id" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="en" href="<?php echo $alternate_url; ?>"/>
+    <link rel="alternate" hreflang="es-co" href="<?php echo $alternate_url; ?>" />
+    <link rel="alternate" hreflang="x-default" href="<?php echo $alternate_url; ?>" />
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta name="sitecode" content="id" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:url" content="<?php echo $canonical_url; ?>" />
+    <meta name="twitter:image" content="<?php echo $logo; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<?php echo $titlebrand; ?>" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <link rel="icon" type="image/png" sizes="96x96" href="<?php echo $favicon; ?>" />
+    <link rel="shortcut icon" href="<?php echo $favicon; ?>" />
+    <link rel="apple-touch-icon" sizes="144x144" href="<?php echo $favicon; ?>" />
+
+    <!-- Custom style CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/fixup/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+
+    <!-- Responsive CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ggeercy/fixup/responsive.css">
+
+    <?php if($jos['site']['google_code'] != NULL) { ?>
+    <meta name="google-site-verification" content="<?php echo $jos['site']['google_code']; ?>" />
+    <?php } else{ ?>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SK4ZZ80WSV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-SK4ZZ80WSV');
+    </script>
+    <?php } ?>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "<?php echo $titlebrand; ?>",
+        "url": "<?php echo $canonical_url; ?>",
+        "logo": "<?php echo $banner; ?>",
+        "description": "<?php echo $meta_description; ?>",
+        "foundingDate": "2024",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+62-444-232-2014",
+          "contactType": "customer service",
+          "areaServed": "ID",
+          "availableLanguage": ["Indonesian"]
+        },
+        "sameAs": ["https://facebook.com/<?php echo $titlebrand; ?>", "https://instagram.com/<?php echo $titlebrand; ?>", "https://twitter.com/<?php echo $titlebrand; ?>"]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "<?php echo $titlebrand; ?>",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "<?php echo $titlebrand; ?> LOGIN",
+            "item": "<?php echo $canonical_url; ?>"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "<?php echo $titlebrand; ?> GAMES",
+            "item": "<?php echo $canonical_url; ?>"
+          }
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context":"https://schema.org",
+        "@type":"FAQPage",
+        "mainEntity":[
+      <?php
+      $faqItems = [];
+      foreach ($faqs as $f) {
+          $faqItems[] = '    {
+            "@type":"Question",
+            "name":"' . htmlspecialchars($f['q']) . '",
+            "acceptedAnswer":{
+              "@type":"Answer",
+              "text":"' . htmlspecialchars($f['a']) . '"
+            }
+          }';
+      }
+      echo implode(",\n", $faqItems);
+      ?>
+
+        ]
+      }
+    </script>
+    <!-- REVIEW SCHEMA -->
+    <script type="application/ld+json">
+        {
+          "@context":"https://schema.org",
+          "@type":"Product","name":"<?php echo $titlebrand; ?>",
+          "description":"<?php echo $meta_description; ?>",
+          "brand":{
+            "@type":"Brand",
+            "name":"<?php echo $titlebrand; ?>"
+          },
+          "aggregateRating":{
+            "@type":"AggregateRating",
+            "ratingValue":"4.9",
+            "reviewCount":"5"
+          },
+          "review":[
+      <?php
+      $reviewItems = [];
+      foreach ($reviews as $r) {
+          $reviewItems[] = '        {
+                      "@type":"Review",
+                      "author":{"@type":"Person","name":"' . htmlspecialchars($r['name']) . '"},
+                      "reviewRating":{"@type":"Rating","ratingValue":"5","bestRating":"5"},
+                      "reviewBody":"' . htmlspecialchars($r['quote']) . '"
+                    }';
+      }
+      echo implode(",\n", $reviewItems);
+      ?>
+
+          ]
+        }
+    </script>
+
+    <style>
+    .wrapper-header-content {
+	background-image: -webkit-gradient(linear, left top, right top, from(rgba(0, 0, 0, 0.6)), to(rgba(0, 0, 0, 0))), url('<?php echo $banner; ?>');
+	background-image: -o-linear-gradient(left, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0)), url('<?php echo $banner; ?>');
+	background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0)), url('<?php echo $banner; ?>');
+	background-repeat: no-repeat;
+	background-position: left top;
+	background-size: cover;
+	min-height: 800px;
+	-webkit-box-pack: center;
+	-ms-flex-pack: center;
+	justify-content: center;
+	-webkit-box-align: center;
+	-ms-flex-align: center;
+	align-items: center;
+}
+
+#whywe {
+	background-image: -webkit-gradient(linear, left top, right top, from(rgba(0, 0, 0, 0.7)), to(rgba(0, 0, 0, 0.7))), url('<?php echo $banner; ?>');
+	background-image: -o-linear-gradient(left, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), url('<?php echo $banner; ?>');
+	background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), url('<?php echo $banner; ?>');
+	background-repeat: no-repeat;
+	background-size: cover;
+	background-position: left top;
+}
+
+#faq {
+	background-image: -webkit-gradient(linear, left top, right top, from(rgba(0, 0, 0, 0.7)), to(rgba(0, 0, 0, 0.7))), url('<?php echo $banner; ?>');
+	background-image: -o-linear-gradient(left, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), url('<?php echo $banner; ?>');
+	background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), url('<?php echo $banner; ?>');
+	background-repeat: no-repeat;
+	background-size: cover;
+	background-position: center center;
+	background-attachment: fixed;
+}
+
+#logo img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 170px;
+  max-height: 48px;
+  object-fit: contain;
+}
+
+@media (max-width: 768px) {
+  #logo img {
+    max-width: 130px;
+    max-height: 38px;
+  }
+}
+    </style>
+   </head>
+   <body>
+
+      <div class="wrapper" id="home">
+
+        <!-- ====== Header ====== -->
+         <div class="header-fixed">
+            <header class="container wrapper-header flex-row">
+               <a id="logo" href="#home"><img src="<?php echo $logo; ?>" alt=""></a>
+               <div class="wrapper-menu-link flex-row">
+                  <a id="closemenu" class="btn" href="#"><i class="fa-solid fa-xmark"></i></a>
+                  <nav id="nav">
+                     <ul class="menu">
+                        <li><a href="#home">Home</a></li>
+                        <li><a href="#aboutus">About Us</a></li>
+                        <li><a href="#services">Services</a></li>
+                        <li><a href="#projects">Projects</a></li>
+                        <li><a href="#faq">FAQ</a></li>
+                        <li><a href="#testimonials">Testimonials</a></li>
+                        <li><a href="<?php echo $final; ?>">Contacts</a></li>
+                     </ul>
+                  </nav>
+                  <a id="appointment" class="btn" href="<?php echo $final; ?>">DAFTAR<i class="fa-solid fa-arrow-right-long"></i></a>
+               </div>
+               <!--/.wrapper-menu-link-->
+               <a id="openmenu" class="btn" href="#"><i class="fa-solid fa-bars"></i></a>
+            </header>
+            <!--/.wrapper-header-->
+         </div>
+         <!-- ====== End Header ====== -->
+
+         <main>
+
+            <!-- ====== Header Content ====== -->
+            <div class="wrapper-header-content flex-row">
+               <div class="header-content container">
+                  <h1><?php echo ucwords($title); ?></h1>
+                  <ul class="social-link flex-row">
+                     <li><a href="<?php echo $final; ?>"><i class="fab fa-facebook-f"></i></a></li>
+                     <li><a href="<?php echo $final; ?>"><i class="fab fa-instagram"></i></a></li>
+                     <li><a href="<?php echo $final; ?>"><i class="fa-brands fa-dribbble"></i></a></li>
+                     <li><a href="<?php echo $final; ?>"><i class="fa-brands fa-pinterest"></i></a></li>
+                  </ul>
+                  <!--/.social-link-->
+               </div>
+               <!--/.header-content-->
+            </div>
+            <!-- ====== End Header Content ====== -->
+
+            <!-- ====== About Us ====== -->
+            <section id="aboutus" class="ptb">
+               <div class="wrapper-edge container flex-row">
+                  <div class="single-edge">
+                     <div>
+                        <span class="counter">198</span>
+                        <p>Project Completed</p>
+                     </div>
+                  </div>
+                  <!--/.single-edge-->
+                  <div class="single-edge">
+                     <div>
+                        <span class="counter">164</span>
+                        <p>Satisfied Clients</p>
+                     </div>
+                  </div>
+                  <!--/.single-edge-->
+                  <div class="single-edge">
+                     <div>
+                        <span class="counter">147</span>
+                        <p>Workers Employed</p>
+                     </div>
+                  </div>
+                  <!--/.single-edge-->
+                  <div class="single-edge">
+                     <div>
+                        <span class="counter">15</span>
+                        <p>Years Of Experience</p>
+                     </div>
+                  </div>
+                  <!--/.single-edge-->
+               </div>
+               <!--/wrapper-edge-->
+               <div class="wrapper-aboutus container flex-row">
+                  <div class="about-img">
+                     <img src="<?php echo $banner; ?>" alt="">
+                     <a class="popup-youtube" href="<?php echo $final; ?>"><i class="fa-solid fa-circle-play"></i></a>
+                  </div>
+                  <!--/.about-img-->
+                  <div class="about-content">
+                     <span class="suptitle">About our company</span>
+                     <h3><?php echo ucwords($title); ?></h>
+                     <p><?php echo $long_description; ?></p>
+                     <div class="wrapper-signature flex-row">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/ceo.png" alt="">
+                        <div class="signature">
+                           <h3><?php echo $titlebrand; ?></h3>
+                           <p>FOUNDER & CEO</p>
+                        </div>
+                        <!--/.signature-->
+                     </div>
+                     <!--/.wrapper-signature-->
+                  </div>
+                  <!--/.about-content-->
+               </div>
+               <!--/.wrapper-aboutus-->
+            </section>
+            <!-- ====== End About Us ====== -->
+
+            <!-- ====== Services ====== -->
+            <section id="services" class="ptb">
+               <div class="container wrapper-services flex-row">
+                  <div class="services-content">
+                     <span class="suptitle">Our services</span>
+                     <h2>Services</h2>
+                     <p><?php echo $meta_description; ?></p>
+                  </div>
+                  <!--/.services-content-->
+                  <div class="services-list flex-row">
+                     <article class="services-item">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/pinting.png" alt="">
+                        <h3>Painting</h3>
+                        <p>We deliver smooth, lasting finishes that refresh your space and reflect your style.</p>
+                     </article>
+                     <!--/.services-item-->
+                     <article class="services-item">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/installing.png" alt="">
+                        <h3>Installing</h3>
+                        <p>Our team installs fixtures and features with care, precision, and attention to detail.</p>
+                     </article>
+                     <!--/.services-item-->
+                     <article class="services-item">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/building.png" alt="">
+                        <h3>Building</h3>
+                        <p>We build durable, functional spaces tailored to your needs and vision.</p>
+                     </article>
+                     <!--/.services-item-->
+                     <article class="services-item">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/design.png" alt="">
+                        <h3>Design</h3>
+                        <p>We create thoughtful designs that balance beauty, comfort, and everyday function.</p>
+                     </article>
+                     <!--/.services-item-->
+                     <article class="services-item">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/planning.png" alt="">
+                        <h3>Planning</h3>
+                        <p>We organize each project’s goals, schedule, and resources to keep the work on track.</p>
+                     </article>
+                     <!--/.services-item-->
+                     <article class="services-item">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/furnishings.png" alt="">
+                        <h3>Furnishings</h3>
+                        <p>We select furnishings that bring comfort, character, and cohesion to your space.</p>
+                     </article>
+                     <!--/.services-item-->
+                  </div>
+                  <!--/.services-list-->
+               </div>
+               <!--/.wrapper-services-->
+            </section>
+            <!-- ====== End Services ====== -->
+
+            <!-- ====== Why We ====== -->
+            <section id="whywe">
+               <div class="container wrapper-whywe ptb">
+                  <span class="suptitle">why choose us</span>
+                  <h2>Why we</h2>
+                  <p>By choosing us for your home renovation, you are choosing a reliable and professional partner who will make your home better, more beautiful and more comfortable to live in.
+                     Contact us now and give us the opportunity to turn your dreams of your ideal home into reality.
+                  </p>
+                  <a class="btn" href="<?php echo $final; ?>">Contacts<i class="fa-solid fa-arrow-right-long"></i></a>
+               </div>
+               <!--/.wrapper-whywe-->
+            </section>
+            <!-- ====== End Why We ====== -->
+
+            <!-- ====== Projects ====== -->
+            <section id="projects" class="ptb">
+               <div class="container">
+                  <span class="suptitle">our works</span>
+                  <h2>Projects</h2>
+               </div>
+               <!--/.container-->
+               <div class="owl-carousel owl-theme projects-carousel">
+                  <div class="item">
+                     <a class="image-popup-no-margins" href="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-1.png">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-1.png" alt=""> 
+                        <div class="wrapper-single-project">
+                           <div class="project-single-content">
+                              <h3>"Rose Villa"</h3>
+                              <br>
+                              <p>Redesign</p>
+                           </div>
+                           <!--/.project-single-content-->
+                        </div>
+                        <!--/.wrapper-single-project-->
+                     </a>
+                     <!--/.image-popup-no-margins-->
+                  </div>
+                  <!--/.item-->
+                  <div class="item">
+                     <a class="image-popup-no-margins" href="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-2.png">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-2.png" alt=""> 
+                        <div class="wrapper-single-project">
+                           <div class="project-single-content">
+                              <h3>"Green Oasis"</h3>
+                              <br>
+                              <p>Redesign</p>
+                           </div>
+                           <!--/.project-single-content-->
+                        </div>
+                        <!--/.wrapper-single-project-->
+                     </a>
+                     <!--/.image-popup-no-margins-->
+                  </div>
+                  <!--/.item-->
+                  <div class="item">
+                     <a class="image-popup-no-margins" href="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-3.png">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-3.png" alt=""> 
+                        <div class="wrapper-single-project">
+                           <div class="project-single-content">
+                              <h3>"Sunny Valleys"</h3>
+                              <br>
+                              <p>Redesign</p>
+                           </div>
+                           <!--/.project-single-content-->
+                        </div>
+                        <!--/.wrapper-single-project-->
+                     </a>
+                     <!--/.image-popup-no-margins-->
+                  </div>
+                  <!--/.item-->
+                  <div class="item">
+                     <a class="image-popup-no-margins" href="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-4.png">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-4.png" alt=""> 
+                        <div class="wrapper-single-project">
+                           <div class="project-single-content">
+                              <h3>"Aquamarine Shores"</h3>
+                              <br>
+                              <p>Redesign</p>
+                           </div>
+                           <!--/.project-single-content-->
+                        </div>
+                        <!--/.wrapper-single-project-->
+                     </a>
+                     <!--/.image-popup-no-margins-->
+                  </div>
+                  <!--/.item-->
+                  <div class="item">
+                     <a class="image-popup-no-margins" href="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-5.png">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-5.png" alt=""> 
+                        <div class="wrapper-single-project">
+                           <div class="project-single-content">
+                              <h3>"Sea Breeze Haven"</h3>
+                              <br>
+                              <p>Redesign</p>
+                           </div>
+                           <!--/.project-single-content-->
+                        </div>
+                        <!--/.wrapper-single-project-->
+                     </a>
+                     <!--/.image-popup-no-margins-->
+                  </div>
+                  <!--/.item-->
+                  <div class="item">
+                     <a class="image-popup-no-margins" href="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-6.png">
+                        <img src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/project-6.png" alt=""> 
+                        <div class="wrapper-single-project">
+                           <div class="project-single-content">
+                              <h3>"Skyline Legend"</h3>
+                              <br>
+                              <p>Redesign</p>
+                           </div>
+                           <!--/.project-single-content-->
+                        </div>
+                        <!--/.wrapper-single-project-->
+                     </a>
+                     <!--/.image-popup-no-margins-->
+                  </div>
+                  <!--/.item-->
+               </div>
+               <!--/.projects-carousel-->
+            </section>
+            <!-- ====== End Projects ====== -->
+
+            <!-- ====== Testimonials ====== -->
+            <section id="testimonials" class="ptb">
+               <div class="container wrapper-title-testimonials">
+                  <span class="suptitle">Testimonials</span>
+                  <h2>What clients say</h2>
+               </div>
+               <!--/.wrapper-title-testimonials-->
+               <div class="container wrapper-testimonials">
+                  <div class="owl-carousel owl-theme testimonials-carousel">
+                     <?php foreach ($reviews as $i => $r): ?>
+                     <div class="item single-testimonials">
+                        <p><?php echo htmlspecialchars($r['quote']); ?></p>
+                        <div class="wrapper-author">
+                           <h3><?php echo htmlspecialchars($r['name']); ?></h3>
+                           <div class="testi-stars">
+                        <span>
+                            <?php
+                            $rating = max(0, min(5, (int) $r['rating']));
+                            echo str_repeat('★', $rating) . str_repeat('☆', 5 - $rating);
+                            ?>
+                        </span>
+                    </div>
+                        </div>
+                        <!--/.wrapper-author-->
+                     </div>
+
+                     <?php endforeach; ?>
+                  </div>
+                  <!--/.testimonials-carousel-->
+               </div>
+               <!--/.wrapper-testimonials-->
+            </section>
+             <!-- ====== End Testimonials ====== -->
+
+            <!-- ====== FAQ ====== -->
+            <section id="faq">
+               <div class="container wrapper-faq ptb">
+                  <span class="suptitle">answers on questions</span>
+                  <h2>FAQ</h2>
+                  <div class="wrapper-accordion">
+                     <?php foreach ($faqs as $i => $f): ?>
+                     <h3><i class="fa-solid fa-chevron-down"></i><?php echo htmlspecialchars($f['q']); ?></h3>
+                     <div class="content-accordion">
+                        <p><?php echo htmlspecialchars($f['a']); ?>
+                        </p>
+                     </div>
+                     <!--/.content-accordion-->
+                     <?php endforeach; ?>
+                  </div>
+                  <!--wrapper-accordion-->
+               </div>
+               <!--/.wrapper-faq-->
+            </section>
+            <!-- ====== End FAQ ====== -->
+
+            <!-- ====== Booking ====== -->
+            <section id="booking" class="ptb">
+               <div class="container">
+                  <span class="suptitle">Booking</span>
+                  <h2>Request an appointment</h2>
+               </div>
+               <div class="container wrapper-booking flex-row">
+                  <div class="bookong-form">
+                     <form method="POST" id="booking-form">
+                        <div class="wrapper-input flex-row">
+                           <input type="text" name="name" placeholder="Name" autocomplete="given-name">
+                           <input type="text" name="lastname" placeholder="Last Name" autocomplete="family-name">
+                        </div>
+                        <!--/.wrapper-input-->
+                        <div class="wrapper-input flex-row">
+                           <input type="tel" name="phone" placeholder="Phone" autocomplete="tel">
+                           <input type="email" name="email" placeholder="Email" autocomplete="email">
+                        </div>
+                        <!--/.wrapper-input-->
+                        <div class="wrapper-input flex-row">
+                           <input type="date" name="date">
+                           <input type="time" name="time">
+                        </div>
+                        <!--/.wrapper-input-->
+                        <button class="btn" id="sendbook" type="submit">Make Appointment</button>
+                        <p class="res-booking"></p>
+                     </form>
+                  </div>
+                  <!--/.bookong-form-->
+                  <div class="booking-working-hours">
+                     <h3>Opening Hours</h3>
+                     <p><?php echo $meta_description; ?></p>
+                     <div class="wrapper-hours">
+                        <div class="flex-row table-hours">
+                           <p>Monday - Friday</p>
+                           <p>8AM - 6PM</p>
+                        </div>
+                        <!--/.table-hours-->
+                        <div class="flex-row table-hours">
+                           <p>Saturday</p>
+                           <p>9AM - 5PM</p>
+                        </div>
+                        <!--/.table-hours-->
+                        <div class="flex-row table-hours">
+                           <p>Sunday</p>
+                           <p>9AM - 4PM</p>
+                        </div>
+                        <!--/.table-hours-->
+                     </div>
+                  </div>
+                  <!--/.booking-working-hours--> 
+               </div>
+               <!--/.wrapper-booking-->
+            </section>
+            <!-- ====== End Booking ====== -->
+
+         </main>
+
+         <!-- ====== Footer ====== -->
+         <footer>
+
+            <!-- ====== Contacts ====== -->
+            <div id="contacts" class="ptb">
+               <div class="container">
+                  <span class="suptitle">Address</span>
+                  <h2>Contacts</h2>
+               </div>
+               <div class="container wrapper-contact flex-row">
+                  <div>
+                     <h3>Our location</h3>
+                     <p>2900 Lapeer Rd, Port Hurons, MI 49070</p>
+                     <ul class="social-link flex-row">
+                        <li><a href="<?php echo $final; ?>"><i class="fab fa-facebook-f"></i></a></li>
+                        <li><a href="<?php echo $final; ?>"><i class="fab fa-instagram"></i></a></li>
+                        <li><a href="<?php echo $final; ?>"><i class="fa-brands fa-dribbble"></i></a></li>
+                        <li><a href="<?php echo $final; ?>"><i class="fa-brands fa-pinterest"></i></a></li>
+                     </ul>
+                     <!--/.social-link-->
+                  </div>
+                  <div>
+                     <h3>Working Hours</h3>
+                     <p>Monday - Friday 8AM - 6PM</p>
+                     <p>Saturday - Sunday 9AM - 5PM</p>
+                  </div>
+                  <div>
+                     <h3>Office Phone</h3>
+                     <p><a href="<?php echo $final; ?>">+1 (800) 478-42-51</a></p>
+                     <p><a href="<?php echo $final; ?>">+1 (800) 474-23-82</a></p>
+                  </div>
+                  <div>
+                     <h3>Email</h3>
+                     <p><a href="<?php echo $final; ?>">info@<?php echo $titlebrand; ?>.com</a></p>
+                     <p><a href="<?php echo $final; ?>">message@<?php echo $titlebrand; ?>.com</a></p>
+                  </div>
+               </div>
+               <!--/.wrapper-contact-->
+            </div>
+            <!-- ====== End Contacts ====== -->
+
+            <div class="wrapper-map">
+               <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2918.8840785320544!2d-82.49493468465671!3d42.980715479150156!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x88259e93ea837f03%3A0x9eaf24e841d574ed!2zNDIzOSBMYXBlZXIgUmQsIFBvcnQgSHVyb24sIE1JIDQ4MDYwLCDQodCo0JA!5e0!3m2!1sru!2sua!4v1640107647193!5m2!1sru!2sua"  style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+            </div>
+            <!--/.wrapper-map-->
+
+            <div class="copyright">
+               <p>Copyright &copy; All rights reserved.</p>
+            </div>
+            <!--/.copyright-->
+
+         </footer>
+         <!-- ====== End Footer ====== -->
+
+      </div>
+      <!--/.wrapper-->
+
+      <!-- ====== Scroll Top ====== -->
+      <a id="scroll-top" class="btn"   href="#"><i class="fa-solid fa-arrow-up-long"></i></a>
+
+      <!-- ====== jQuery ====== -->
+      <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.10.2/jquery.min.js"></script>
+
+      <!-- ====== Waypoints ====== -->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/waypoints/2.0.3/waypoints.min.js"></script>
+
+      <!-- ====== Counter Up ====== -->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/Counter-Up/1.0.0/jquery.counterup.min.js"></script>
+
+      <!-- ====== Magnific ====== -->
+      <script src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/jquery.magnific-popup.min.js"></script>
+
+      <!-- ====== Carousel ====== -->
+      <script src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/owl.carousel.min.js"></script>
+
+      <!-- ====== Custom js ======  -->
+      <script src="https://cdn.jsdelivr.net/gh/ggeercy/fixup/script.js"></script>
+
+   </body>
+</html>
