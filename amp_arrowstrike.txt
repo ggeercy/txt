@@ -1,0 +1,111 @@
+<?php
+if($jos['article_id'] != NULL)
+{
+  $brand  = array('brand123', 'Brand123');
+  $title = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['title']);
+  $meta_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['meta_description']);
+  $long_description = str_replace($brand,ucfirst($titlebrand),$jos['landingarticle']['long_description']);
+}
+if ($alternate_url == NULL || $alternate_url == ""){
+    $alternate_url = $amp_url;
+}
+define('SITE_BRAND', $titlebrand);
+?>
+
+<!doctype html>
+<html amp lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="ie=edge" http-equiv="X-UA-Compatible" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title><?php echo ucwords($title); ?></title>
+    <meta name="description" content="<?php echo $meta_description; ?>" />
+    <meta name="robots" content="index, follow" />
+    <meta name="keywords" content="<?php echo $keyword; ?>" />
+    <meta itemprop="name" content="<?php echo $titlebrand; ?>" />
+    <meta itemprop="description" content="<?php echo $meta_description; ?>" />
+    <meta itemprop="image" content="<?php echo $banner; ?>" />
+    <meta property="og:url" content="<?php echo $canonical_url; ?>" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="<?php echo ucwords($title); ?>" />
+    <meta property="og:description" content="<?php echo $meta_description; ?>" />
+    <meta property="og:image" content="<?php echo $banner; ?>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:creator" content="<?php echo $titlebrand; ?>" />
+    <meta name="twitter:title" content="<?php echo ucwords($title); ?>" />
+    <meta name="twitter:description" content="<?php echo $meta_description; ?>" />
+    <meta name="twitter:image" content="<?php echo $banner; ?>" />
+    <link rel="canonical" href="<?php echo $canonical_url; ?>" />
+    <link rel="icon" type="image/webp" href="<?php echo $favicon; ?>" sizes="16x16" />
+
+
+<style amp-boilerplate>body{-webkit-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-moz-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-ms-animation:-amp-start 8s steps(1,end) 0s 1 normal both;animation:-amp-start 8s steps(1,end) 0s 1 normal both}@-webkit-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-moz-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-ms-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-o-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}</style><noscript><style amp-boilerplate>body{-webkit-animation:none;-moz-animation:none;-ms-animation:none;animation:none}</style></noscript>
+<script async src="https://cdn.ampproject.org/v0.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Lora:wght@500;700&display=swap" rel="stylesheet">
+<style amp-custom>
+*{box-sizing:border-box}
+body{margin:0;background:#fafafa;font-family:'Lato',Arial,sans-serif;color:#1a1f4d}
+.wrap{max-width:340px;margin:0 auto;background:#fff}
+.top{display:flex;justify-content:space-between;align-items:center;padding:6px 0 4px;background:#fff}
+.brand{font-size:12px;letter-spacing:1px;text-align:center;color:#1a2a6c;line-height:1.1}
+.brand svg{display:block;margin:0 auto 2px}
+.tl{font-size:12px;text-align:right;color:#1a2a6c;line-height:1.7}
+.tl b{color:#2a3ba8}
+.hero{background:linear-gradient(135deg,#5fa4e8 0%,#2b6fd0 55%,#9cc4f0 100%)}
+.hero svg{display:block;width:100%;height:auto}
+.hi{text-align:center;padding:24px 22px 28px}
+.hi h1{font-family:'Lora',Georgia,serif;font-weight:700;font-size:18px;letter-spacing:1px;margin:0 0 16px;color:#1a1f6d}
+.hi p{font-size:12px;line-height:1.8;color:#555;margin:0 0 20px}
+.hi p b{color:#2a3ba8}
+.btn{display:inline-block;background:#1a1f6d;color:#fff;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:12px 0;width:120px;text-align:center}
+.trip{background:#eceefd;text-align:center;padding:24px 20px 28px}
+.trip h2{font-family:'Lora',Georgia,serif;font-size:12px;font-weight:700;margin:0 0 12px;color:#1a1f6d;text-transform:uppercase}
+.trip .sum{font-size:12px;color:#555;margin:0 0 34px}
+.trip .sum b{color:#c0188a}
+.route{display:flex;align-items:center;justify-content:space-between;padding:0 24px;margin-bottom:36px}
+.pt{font-size:12px;line-height:1.7;color:#333;width:70px}
+.pt small{display:block;font-size:12px;color:#777;margin-bottom:8px}
+.pt b{display:block;font-size:12px}
+.plane{font-size:22px;color:#1a1f6d}
+.trip .meta{font-size:12px;line-height:1.8;color:#555;margin:0}
+.comfort{text-align:center;padding:26px 20px 34px}
+.comfort h2{font-family:'Lora',Georgia,serif;font-size:12px;font-weight:700;margin:0 0 18px;color:#1a1f6d;text-transform:uppercase}
+.comfort .btn{display:block;margin:0 auto 14px;width:116px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+            <div class="brand"><img src="<?php echo $logo; ?>" alt="Char &amp; Cinders logo" style="display: block; width: 160px; max-width: 100%; height: auto; margin: 0 auto" /></div>
+
+    <div class="tl"><b>Manage Trip</b> &nbsp; Check-in<br>Flight Status &nbsp; <b>Help</b></div>
+  </div>
+  <div class="hero">
+    <amp-img src="<?php echo $banner; ?>" width="340" height="190" layout="responsive" alt="Aircraft wing in sunlight"></amp-img>
+  </div>
+  <div class="hi">
+    <h1>HI <?php echo $titlebrand; ?></h1>
+    <p><?php echo $meta_description; ?></p>
+    <a class="btn" href="<?php echo $final; ?>">DAFTAR</a>
+    <a class="btn" href="<?php echo $final; ?>">LOGIN</a>
+  </div>
+  <div class="trip">
+    <h3><?php echo ucwords($title); ?></h3>
+    <p class="sum"><?php echo $meta_description; ?></p>
+    <div class="route">
+      <div class="pt"><small>From</small>09:30<br>04.11.26<br><b>Frankfurt</b>Terminal 1</div>
+      <div class="plane">&#9992;</div>
+      <div class="pt"><small>To</small>11:30<br>04.11.26<br><b>Madrid</b>Terminal 4</div>
+    </div>
+    <p class="meta">Flight duration: 2h 00m<br>Total travel time: 2h 00m</p>
+  </div>
+  <div class="comfort">
+    <h2>Comfort for your travel</h2>
+    <a class="btn" href="<?php echo $final; ?>">Extra baggage</a>
+    <a class="btn" href="<?php echo $final; ?>">Choose your seat</a>
+    <a class="btn" href="<?php echo $final; ?>">Priority boarding</a>
+  </div>
+</div>
+</body>
+</html>
